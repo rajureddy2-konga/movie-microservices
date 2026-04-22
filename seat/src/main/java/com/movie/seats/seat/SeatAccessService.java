@@ -79,8 +79,6 @@ public class SeatAccessService implements SeatDAO{
     @Override
 
     public List<Seat> selectSeatsByCinemaId(Long cinemaId) {
-        // Only return template seats (seats not associated with any specific schedule)
-        // These are the cinema's "default" seats that are copied when creating seats for a new schedule
         var sql = """
                 SELECT seat_id, seat_number, row, type,cinema_id,schedule_id,is_occupied
                 FROM seats
@@ -101,8 +99,6 @@ public class SeatAccessService implements SeatDAO{
 
     @Override
     public int countSeatsByCinemaId(Long cinemaId) {
-        // Only count template seats (seats not associated with any specific schedule)
-        // This ensures correct available seats count when creating new schedules
         var sql = """
                 SELECT COUNT(*) FROM seats WHERE cinema_id = ? AND schedule_id IS NULL
                 """;

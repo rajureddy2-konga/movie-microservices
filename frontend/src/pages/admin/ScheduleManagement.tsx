@@ -63,7 +63,10 @@ export function ScheduleManagement() {
       };
 
       if (editingSchedule) {
-        await scheduleService.update(editingSchedule.scheduleId, scheduleData);
+        await scheduleService.update(editingSchedule.scheduleId, {
+          ...scheduleData,
+          availableSeats: editingSchedule.availableSeats,
+        });
       } else {
         await scheduleService.create(scheduleData);
       }

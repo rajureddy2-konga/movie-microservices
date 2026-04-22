@@ -132,7 +132,12 @@ public class SeatService {
     }
 
     public List<SeatAvailabilityDTO> getSeatsBySchedule(Long scheduleId) {
-        List<Seat> seats = seatDAO.selectSeatsByScheduleId(scheduleId);
+        ScheduleDTO scheduleDTO = scheduleClient.getScheduleById(scheduleId);
+        if (scheduleDTO == null) {
+            throw new ResourceNotFoundException("Schedule with id [%s] not found".formatted(scheduleId));
+        }
+
+        List<Seat> seats = seatDAO.selectSeatsByCinemaId(scheduleDTO.cinemaId());
         List<Long> reservedSeatIds = Optional.ofNullable(ticketClient.getReservedSeatIds(scheduleId)).orElse(Collections.emptyList());
 
         return seats.stream()
@@ -177,6 +182,7 @@ public class SeatService {
             for (int seatNumber = 1; seatNumber <= seatsPerRow; seatNumber++) {
                 Seat seat = new Seat();
                 seat.setCinemaId(cinemaId);
+                seat.setScheduleId(null);
                 seat.setRow(row);
                 seat.setSeatNumber(seatNumber);
                 seat.setType(getDefaultSeatType(row, seatNumber));
@@ -245,42 +251,9 @@ public class SeatService {
 
     public void createSeatsForSchedule(Long scheduleId, Long cinemaId) {
         log.info("createSeatsForSchedule called: scheduleId={}, cinemaId={}", scheduleId, cinemaId);
-        
-        // Check if seats already exist for this schedule
-        int existingScheduleSeats = seatDAO.countSeatsByScheduleId(scheduleId);
-        if (existingScheduleSeats > 0) {
-            log.warn("Seats already exist for schedule {}: {} seats. Skipping creation.", scheduleId, existingScheduleSeats);
-            return;
-        }
 
-        // Ensure template seats exist for this cinema
-        log.info("Ensuring template seats exist for cinema {}", cinemaId);
         ensureDefaultSeatsForCinema(cinemaId);
-        
-        // Get all template seats for the cinema (only seats with schedule_id = NULL)
-        List<Seat> cinemaSeats = seatDAO.selectSeatsByCinemaId(cinemaId);
-        
-        if (cinemaSeats.isEmpty()) {
-            log.error("No template seats found for cinema {} when creating seats for schedule {}", cinemaId, scheduleId);
-            throw new RuntimeException("No template seats available for cinema " + cinemaId);
-        }
-        
-        log.info("Creating {} schedule-specific seats for schedule {} by copying template seats", cinemaSeats.size(), scheduleId);
-        
-        // Create seats for the schedule by copying from cinema seats
-        for (Seat cinemaSeat : cinemaSeats) {
-            Seat scheduleSeat = new Seat();
-            scheduleSeat.setCinemaId(cinemaId);
-            scheduleSeat.setScheduleId(scheduleId);
-            scheduleSeat.setRow(cinemaSeat.getRow());
-            scheduleSeat.setSeatNumber(cinemaSeat.getSeatNumber());
-            scheduleSeat.setType(cinemaSeat.getType());
-            scheduleSeat.setOccupied(false);
-            
-            seatDAO.insertSeat(scheduleSeat);
-        }
-        
-        log.info("Successfully created {} schedule-specific seats for schedule {}", cinemaSeats.size(), scheduleId);
+        log.info("Hybrid mode active: seats are template-based per cinema. No schedule-specific seat rows were created for schedule {}.", scheduleId);
     }
 
 

@@ -107,6 +107,13 @@ public class SeatController {
         return ResponseEntity.status(HttpStatus.CREATED).build();
     }
 
+    @PostMapping("/cinema/{cinemaId}/ensure-default-seats")
+    public ResponseEntity<?> ensureDefaultSeatsForCinema(@PathVariable("cinemaId") Long cinemaId) {
+        log.info("Ensuring default seats for cinema ID: {}", cinemaId);
+        seatService.getTotalSeatsByCinemaId(cinemaId);
+        return ResponseEntity.status(HttpStatus.CREATED).build();
+    }
+
     @GetMapping("/price/{seatType}")
     public BigDecimal getSeatPrice(@PathVariable("seatType") String seatType) {
         return seatService.getSeatPrice(seatType);
