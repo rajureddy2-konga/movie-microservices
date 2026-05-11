@@ -87,7 +87,7 @@ public class TicketIntegrationTest extends TicketAbstractDaoUnitTest {
         when(userClient.getUserByUsername(anyString())).thenReturn(new UserDTO(1L, "testUser", "testLastname", "test@example.com", "ROLE_USER"));
         when(seatClient.getSeatById(1L)).thenReturn(new SeatDTO(1L, 2, "A", "VIP", false));
         when(seatClient.getSeatPriceById(1L)).thenReturn(BigDecimal.TEN);
-        when(scheduleClient.getScheduleById(1L)).thenReturn(new ScheduleDTO(1L, LocalDate.now(), LocalTime.now(), LocalTime.now().plusHours(2), 50, 1L, 1L));
+        when(scheduleClient.getScheduleById(1L)).thenReturn(new ScheduleDTO(1L, LocalDate.now(), LocalTime.now(), LocalTime.now().plusHours(2), 50, 1L, 1L, 1L));
         when(movieClient.existsById(1L)).thenReturn(true);
 
         webTestClient.post()
@@ -122,7 +122,7 @@ public class TicketIntegrationTest extends TicketAbstractDaoUnitTest {
         when(userClient.getUserByUsername(anyString())).thenReturn(new UserDTO(1L, "testUser", "testLastname", "test@example.com", "ROLE_USER"));
         when(seatClient.getSeatById(1L)).thenReturn(new SeatDTO(1L, 2, "A", "VIP", false));
         when(seatClient.getSeatPriceById(1L)).thenReturn(BigDecimal.TEN);
-        when(scheduleClient.getScheduleById(1L)).thenReturn(new ScheduleDTO(1L, LocalDate.now(), LocalTime.now(), LocalTime.now().plusHours(2), 50, 1L, 1L));
+        when(scheduleClient.getScheduleById(1L)).thenReturn(new ScheduleDTO(1L, LocalDate.now(), LocalTime.now(), LocalTime.now().plusHours(2), 50, 1L, 1L, 1L));
         when(movieClient.existsById(1L)).thenReturn(true);
 
         when(ticketDAO.selectTicketById(1L)).thenReturn(Optional.of(ticket));

@@ -6,6 +6,8 @@ import jakarta.validation.constraints.NotNull;
 /**
  * @author DMITRII LEVKIN on 26/09/2024
  * @project MovieReservationSystem
+ * 
+ * Updated to support new schema - seats now reference screens instead of cinemas/schedules
  */
 public record SeatRegistrationRequest(
         @NotNull(message = "Seat number name is required")
@@ -14,9 +16,7 @@ public record SeatRegistrationRequest(
         String row,
         @NotBlank(message = "Type of seats name is required")
         String type,
-        @NotNull(message = "Schedule id is required")
-        Long scheduleId,
-        @NotNull(message = "Seat occupation id is required")
-        Boolean isOccupied
+        @NotNull(message = "Screen id is required")
+        Long screenId
 ){}
 

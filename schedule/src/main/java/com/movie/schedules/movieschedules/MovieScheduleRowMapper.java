@@ -21,6 +21,7 @@ public class MovieScheduleRowMapper implements RowMapper<MovieSchedule> {
                     .endTime(rs.getTime("end_time").toLocalTime())
                     .availableSeats(rs.getInt("available_seats"))
                     .cinemaId(rs.getLong("cinema_id"))
+                    .screenId(rs.getLong("screen_id"))
                     .movieId(rs.getLong("movie_id"))
                     .build();
         }

@@ -27,12 +27,10 @@ class SeatRowMapperTest {
         when(resultSet.getInt("seat_number")).thenReturn(5);
         when(resultSet.getString("row")).thenReturn("A");
         when(resultSet.getString("type")).thenReturn("VIP");
-        when(resultSet.getLong("cinema_id")).thenReturn(1L);
-        when(resultSet.getLong("schedule_id")).thenReturn(5L);
-        when(resultSet.getBoolean("is_occupied")).thenReturn(true);
+        when(resultSet.getLong("screen_id")).thenReturn(1L);
 
         Seat actual = seatRowMapper.mapRow(resultSet,1);
-        Seat expected = new Seat(2L,5,"A","VIP",1L,5L,true);
+        Seat expected = new Seat(2L, 5, "A", "VIP", 1L);
         assertThat(actual).isEqualTo(expected);
     }
 }

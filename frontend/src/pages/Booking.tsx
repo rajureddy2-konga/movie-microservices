@@ -86,6 +86,7 @@ export function Booking({ movie, onBack, onBookingSuccess }: BookingProps) {
       }, 3000);
     } catch (err) {
       setPaymentError(err instanceof Error ? err.message : 'Payment failed. Please try again.');
+      throw err;
     } finally {
       setIsProcessing(false);
     }
@@ -137,7 +138,7 @@ export function Booking({ movie, onBack, onBookingSuccess }: BookingProps) {
     const hasSelected = selectedSeat?.seatId === seat.seatId;
     const isVipRow = seat.row?.toUpperCase() === 'E';
 
-    if (seat.isReserved) {
+    if (!seat.available) {
       return 'w-full py-3 rounded-lg border-2 border-red-300 bg-red-50 text-red-500 cursor-not-allowed';
     }
     if (hasSelected) {
@@ -179,37 +180,58 @@ export function Booking({ movie, onBack, onBookingSuccess }: BookingProps) {
           {schedules.length === 0 ? (
             <p className="text-gray-500">No showtimes available</p>
           ) : (
-            <div className="flex flex-wrap gap-3">
-              {schedules.map((schedule) => {
-                const scheduleDateTime = new Date(`${schedule.date}T${schedule.startTime}`);
-                const isSelected = selectedSchedule?.scheduleId === schedule.scheduleId;
-
+            <div className="space-y-6">
+              {Object.entries(
+                schedules.reduce((groups, schedule) => {
+                  const cinemaId = schedule.cinemaId;
+                  if (!groups[cinemaId]) {
+                    groups[cinemaId] = [];
+                  }
+                  groups[cinemaId].push(schedule);
+                  return groups;
+                }, {} as Record<number, Schedule[]>)
+              ).map(([cinemaId, cinemaSchedules]) => {
+                const cinema = cinemas.find(c => c.cinemaId === parseInt(cinemaId));
                 return (
-                  <button
-                    key={schedule.scheduleId}
-                    type="button"
-                    onClick={() => {
-                      setSelectedSchedule(schedule);
-                      setSelectedSeat(null);
-                      loadSeatsForSchedule(schedule.scheduleId);
-                    }}
-                    className={`min-w-[180px] p-3 rounded-2xl border-2 text-left transition-all ${
-                      isSelected ? 'border-blue-600 bg-blue-50' : 'border-gray-200 bg-white hover:border-blue-300'
-                    }`}
-                  >
-                    <div className="text-sm font-semibold text-gray-900">
-                      {scheduleDateTime.toLocaleTimeString([], {
-                        hour: '2-digit',
-                        minute: '2-digit',
+                  <div key={cinemaId} className="border-b border-gray-200 pb-6 last:border-b-0">
+                    <h3 className="text-lg font-semibold text-gray-900 mb-3">
+                      {cinema?.cinemaName || `Cinema ${cinemaId}`}
+                    </h3>
+                    <div className="flex flex-wrap gap-3">
+                      {cinemaSchedules.map((schedule) => {
+                        const scheduleDateTime = new Date(`${schedule.date}T${schedule.startTime}`);
+                        const isSelected = selectedSchedule?.scheduleId === schedule.scheduleId;
+
+                        return (
+                          <button
+                            key={schedule.scheduleId}
+                            type="button"
+                            onClick={() => {
+                              setSelectedSchedule(schedule);
+                              setSelectedSeat(null);
+                              loadSeatsForSchedule(schedule.scheduleId);
+                            }}
+                            className={`min-w-[180px] p-3 rounded-2xl border-2 text-left transition-all ${
+                              isSelected ? 'border-blue-600 bg-blue-50' : 'border-gray-200 bg-white hover:border-blue-300'
+                            }`}
+                          >
+                            <div className="text-sm font-semibold text-gray-900">
+                              {scheduleDateTime.toLocaleTimeString([], {
+                                hour: '2-digit',
+                                minute: '2-digit',
+                              })}
+                            </div>
+                            <div className="text-xs text-gray-500 mt-1">
+                              {scheduleDateTime.toLocaleDateString()}
+                            </div>
+                            <div className="mt-3 text-sm text-gray-700">
+                              {schedule.availableSeats} seats left
+                            </div>
+                          </button>
+                        );
                       })}
                     </div>
-                    <div className="text-xs text-gray-500 mt-1">
-                      {scheduleDateTime.toLocaleDateString()}
-                    </div>
-                    <div className="mt-3 text-sm text-gray-700">
-                      {schedule.availableSeats} seats left
-                    </div>
-                  </button>
+                  </div>
                 );
               })}
             </div>
@@ -265,8 +287,8 @@ export function Booking({ movie, onBack, onBookingSuccess }: BookingProps) {
                           <button
                             key={seat.seatId}
                             type="button"
-                            onClick={() => !seat.isReserved && setSelectedSeat(seat)}
-                            disabled={seat.isReserved}
+                            onClick={() => seat.available && setSelectedSeat(seat)}
+                            disabled={!seat.available}
                             className={getSeatClassName(seat)}
                           >
                             <div className="text-sm font-semibold">{seat.seatNumber}</div>
@@ -325,7 +347,7 @@ export function Booking({ movie, onBack, onBookingSuccess }: BookingProps) {
         movie={movie}
         cinema={selectedCinema ?? { cinemaId: 0, cinemaName: '', cinemaLocation: '' }}
         schedule={selectedSchedule ?? { scheduleId: 0, movieId: 0, cinemaId: 0, date: '', startTime: '', endTime: '', availableSeats: 0 }}
-        selectedSeat={selectedSeat ?? { seatId: 0, row: '', seatNumber: 0, isReserved: false, type: 'standard', cinemaId: 0 }}
+        selectedSeat={selectedSeat ?? { seatId: 0, row: '', seatNumber: 0, available: true, type: 'standard', cinemaId: 0 }}
         seatPrice={seatPrice}
         onClose={handleCloseCheckout}
         onPaymentSuccess={handlePaymentSuccess}

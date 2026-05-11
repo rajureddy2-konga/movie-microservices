@@ -8,6 +8,7 @@ import { Input } from '../../components/Input';
 export function MovieManagement() {
   const [movies, setMovies] = useState<Movie[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [showForm, setShowForm] = useState(false);
   const [editingMovie, setEditingMovie] = useState<Movie | null>(null);
   const [error, setError] = useState('');
@@ -39,6 +40,7 @@ export function MovieManagement() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
+    setIsSubmitting(true);
 
     try {
       const movieData = {
@@ -61,6 +63,8 @@ export function MovieManagement() {
       loadMovies();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Operation failed');
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -164,7 +168,9 @@ export function MovieManagement() {
           </div>
 
           <div className="flex space-x-3">
-            <Button type="submit">{editingMovie ? 'Update' : 'Create'} Movie</Button>
+            <Button type="submit" isLoading={isSubmitting}>
+              {editingMovie ? 'Update' : 'Create'} Movie
+            </Button>
             <Button
               type="button"
               variant="secondary"
@@ -173,6 +179,7 @@ export function MovieManagement() {
                 setEditingMovie(null);
                 resetForm();
               }}
+              disabled={isSubmitting}
             >
               Cancel
             </Button>

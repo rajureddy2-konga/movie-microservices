@@ -9,9 +9,15 @@ import java.util.Objects;
 /**
  * @author DMITRII LEVKIN on 25/09/2024
  * @project MovieReservationSystem
+ * 
+ * Seat entity represents physical seats in a screen.
+ * Seats are static - they don't change per schedule.
+ * Per-schedule availability is tracked in ScheduleSeatStatus table.
  */
 @Entity
-@Table(name = "seats")
+@Table(name = "seats", uniqueConstraints = {
+        @UniqueConstraint(name = "unique_seat_in_screen", columnNames = {"screen_id", "seat_number", "row"})
+})
 public class Seat {
     @Id
     @SequenceGenerator(
@@ -21,45 +27,40 @@ public class Seat {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(nullable = false)
     private Long seatId;
+
     @NotNull
-    @Column(
-            nullable = false
-    )
+    @Column(nullable = false)
     private Integer seatNumber;
-    @NotNull
-    @Column(
-            nullable = false
-    )
 
+    @NotNull
+    @Column(nullable = false)
     private String row;
-    @NotNull
-    @Column(
-            nullable = false
-    )
 
+    @NotNull
+    @Column(nullable = false)
     private String type;
 
-    @Column(name = "cinema_id")
-    private Long cinemaId;
-
-    @Column(name = "schedule_id")
-    private Long scheduleId;
-
-    @Column(name = "is_occupied")
-    private boolean isOccupied;
+    @NotNull
+    @Column(name = "screen_id", nullable = false)
+    private Long screenId;
 
     // Constructors
     public Seat() {
     }
 
-    public Seat(Long seatId, Integer seatNumber, String row, String type, Long cinemaId, Long scheduleId, boolean isOccupied) {
+    public Seat(Long seatId, Integer seatNumber, String row, String type, Long screenId) {
         this.seatId = seatId;
         this.seatNumber = seatNumber;
         this.row = row;
         this.type = type;
-        this.cinemaId = cinemaId;
-        this.scheduleId = scheduleId;
-        this.isOccupied = isOccupied;
+        this.screenId = screenId;
+    }
+
+    public Seat(Integer seatNumber, String row, String type, Long screenId) {
+        this.seatNumber = seatNumber;
+        this.row = row;
+        this.type = type;
+        this.screenId = screenId;
     }
 
     // Getters
@@ -79,16 +80,8 @@ public class Seat {
         return type;
     }
 
-    public Long getCinemaId() {
-        return cinemaId;
-    }
-
-    public Long getScheduleId() {
-        return scheduleId;
-    }
-
-    public boolean isOccupied() {
-        return isOccupied;
+    public Long getScreenId() {
+        return screenId;
     }
 
     // Setters
@@ -108,16 +101,8 @@ public class Seat {
         this.type = type;
     }
 
-    public void setCinemaId(Long cinemaId) {
-        this.cinemaId = cinemaId;
-    }
-
-    public void setScheduleId(Long scheduleId) {
-        this.scheduleId = scheduleId;
-    }
-
-    public void setOccupied(boolean occupied) {
-        isOccupied = occupied;
+    public void setScreenId(Long screenId) {
+        this.screenId = screenId;
     }
 
     @Override
@@ -127,23 +112,20 @@ public class Seat {
                 ", seatNumber=" + seatNumber +
                 ", row='" + row + '\'' +
                 ", type='" + type + '\'' +
-                ", cinemaId=" + cinemaId +
-                ", scheduleId=" + scheduleId +
-                ", isOccupied=" + isOccupied +
+                ", screenId=" + screenId +
                 '}';
     }
-
     @Override
     public boolean equals(Object o) {
         if (this == o) return true;
         if (o == null || getClass() != o.getClass()) return false;
         Seat seat = (Seat) o;
-        return Objects.equals(seatId, seat.seatId) && Objects.equals(seatNumber, seat.seatNumber) && Objects.equals(row, seat.row) && Objects.equals(type, seat.type) && Objects.equals(cinemaId, seat.cinemaId) && Objects.equals(scheduleId, seat.scheduleId);
+        return Objects.equals(seatId, seat.seatId) && Objects.equals(seatNumber, seat.seatNumber) && Objects.equals(row, seat.row) && Objects.equals(type, seat.type) && Objects.equals(screenId, seat.screenId);
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(seatId, seatNumber, row, type, cinemaId, scheduleId);
+        return Objects.hash(seatId, seatNumber, row, type, screenId);
     }
 
     // Builder pattern
@@ -156,9 +138,7 @@ public class Seat {
         private Integer seatNumber;
         private String row;
         private String type;
-        private Long cinemaId;
-        private Long scheduleId;
-        private boolean isOccupied;
+        private Long screenId;
 
         public SeatBuilder seatId(Long seatId) {
             this.seatId = seatId;
@@ -180,23 +160,13 @@ public class Seat {
             return this;
         }
 
-        public SeatBuilder cinemaId(Long cinemaId) {
-            this.cinemaId = cinemaId;
-            return this;
-        }
-
-        public SeatBuilder scheduleId(Long scheduleId) {
-            this.scheduleId = scheduleId;
-            return this;
-        }
-
-        public SeatBuilder isOccupied(boolean isOccupied) {
-            this.isOccupied = isOccupied;
+        public SeatBuilder screenId(Long screenId) {
+            this.screenId = screenId;
             return this;
         }
 
         public Seat build() {
-            return new Seat(seatId, seatNumber, row, type, cinemaId, scheduleId, isOccupied);
+            return new Seat(seatId, seatNumber, row, type, screenId);
         }
     }
 

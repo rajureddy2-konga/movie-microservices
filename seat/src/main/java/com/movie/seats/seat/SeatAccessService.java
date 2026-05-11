@@ -20,41 +20,44 @@ import java.util.Optional;
 /**
  * @author DMITRII LEVKIN on 26/09/2024
  * @project MovieReservationSystem
+ * 
+ * Updated JDBC implementation supporting new schema:
+ * - Seats are now tied to screens (not cinemas/schedules)
+ * - Availability is tracked in schedule_seat_status table
  */
 @Repository("seatJdbc")
-@Slf4j
-public class SeatAccessService implements SeatDAO{
+public class SeatAccessService implements SeatDAO {
 
-    private  final JdbcTemplate jdbcTemplate;
+    private static final Logger log = LoggerFactory.getLogger(SeatAccessService.class);
 
+    private final JdbcTemplate jdbcTemplate;
     private final DataSource dataSource;
     private final SeatRowMapper seatRowMapper;
+    private final ScheduleSeatStatusRowMapper scheduleSeatStatusRowMapper;
 
-    public SeatAccessService(JdbcTemplate jdbcTemplate, DataSource dataSource, SeatRowMapper seatRowMapper) {
+    public SeatAccessService(JdbcTemplate jdbcTemplate, DataSource dataSource, SeatRowMapper seatRowMapper, ScheduleSeatStatusRowMapper scheduleSeatStatusRowMapper) {
         this.jdbcTemplate = jdbcTemplate;
         this.dataSource = dataSource;
         this.seatRowMapper = seatRowMapper;
+        this.scheduleSeatStatusRowMapper = scheduleSeatStatusRowMapper;
     }
 
+    // =============== SEAT OPERATIONS ===============
 
     @Override
     public List<Seat> selectAllSeats() {
-
-        var sql= """
-                SELECT seat_id,seat_number,row,type,cinema_id,schedule_id,is_occupied
+        var sql = """
+                SELECT seat_id, seat_number, row, type, screen_id
                 FROM seats
-                
                 """;
-        return jdbcTemplate.query(sql,seatRowMapper);
+        return jdbcTemplate.query(sql, seatRowMapper);
     }
-
-
 
     @Override
     public Optional<Seat> selectSeatById(Long seatId) {
-        var sql= """
-                SELECT * FROM seats WHERE seat_id = ?
-                
+        var sql = """
+                SELECT seat_id, seat_number, row, type, screen_id
+                FROM seats WHERE seat_id = ?
                 """;
         try {
             Seat seat = jdbcTemplate.queryForObject(sql, seatRowMapper, seatId);
@@ -66,164 +69,151 @@ public class SeatAccessService implements SeatDAO{
 
     @Override
     public void insertSeat(Seat seat) {
-        
         var sql = """
-        INSERT INTO seats (seat_number, row, type, cinema_id, schedule_id, is_occupied) VALUES (?, ?, ?, ?, ?, ?)
-        """;
-        jdbcTemplate.update(sql, seat.getSeatNumber(), seat.getRow(), seat.getType(), seat.getCinemaId(), seat.getScheduleId(), seat.isOccupied());
-
-    }
-
-
-
-    @Override
-
-    public List<Seat> selectSeatsByCinemaId(Long cinemaId) {
-        // Only return template seats (seats not associated with any specific schedule)
-        // These are the cinema's "default" seats that are copied when creating seats for a new schedule
-        var sql = """
-                SELECT seat_id, seat_number, row, type,cinema_id,schedule_id,is_occupied
-                FROM seats
-                WHERE cinema_id = ? AND schedule_id IS NULL
+                INSERT INTO seats (seat_number, row, type, screen_id) 
+                VALUES (?, ?, ?, ?)
                 """;
-        return jdbcTemplate.query(sql, seatRowMapper, cinemaId);
+        jdbcTemplate.update(sql, seat.getSeatNumber(), seat.getRow(), seat.getType(), seat.getScreenId());
     }
 
     @Override
-    public List<Seat> selectSeatsByScheduleId(Long scheduleId) {
+    public void updateSeat(Seat updateSeat) {
         var sql = """
-                SELECT seat_id, seat_number, row, type, cinema_id, schedule_id, is_occupied
+                UPDATE seats SET seat_number=?, row=?, type=?, screen_id=?
+                WHERE seat_id=?
+                """;
+        jdbcTemplate.update(sql, updateSeat.getSeatNumber(), updateSeat.getRow(), updateSeat.getType(), 
+                updateSeat.getScreenId(), updateSeat.getSeatId());
+    }
+
+    @Override
+    public List<Seat> selectSeatsByScreenId(Long screenId) {
+        var sql = """
+                SELECT seat_id, seat_number, row, type, screen_id
                 FROM seats
+                WHERE screen_id = ?
+                ORDER BY row, seat_number
+                """;
+        return jdbcTemplate.query(sql, seatRowMapper, screenId);
+    }
+
+    @Override
+    public int countSeatsByScreenId(Long screenId) {
+        var sql = """
+                SELECT COUNT(*) FROM seats WHERE screen_id = ?
+                """;
+        try {
+            Integer count = jdbcTemplate.queryForObject(sql, Integer.class, screenId);
+            return count != null ? count : 0;
+        } catch (Exception e) {
+            log.error("Error counting seats for screen {}", screenId, e);
+            return 0;
+        }
+    }
+
+    @Override
+    public void deleteSeatsById(Long seatId) {
+        var sql = """
+                DELETE FROM seats WHERE seat_id = ?
+                """;
+        int res = jdbcTemplate.update(sql, seatId);
+        log.info("Delete seat: {} rows affected", res);
+    }
+
+    @Override
+    public boolean existSeatWithId(Long seatId) {
+        var sql = """
+                SELECT COUNT(seat_id) FROM seats WHERE seat_id = ?
+                """;
+        Integer count = jdbcTemplate.queryForObject(sql, Integer.class, seatId);
+        return count != null && count > 0;
+    }
+
+    // =============== SCHEDULE SEAT STATUS OPERATIONS ===============
+
+    @Override
+    public void insertScheduleSeatStatus(ScheduleSeatStatus status) {
+        var sql = """
+                INSERT INTO schedule_seat_status (schedule_id, seat_id, status, reserved_at, reserved_by)
+                VALUES (?, ?, ?, ?, ?)
+                """;
+        jdbcTemplate.update(sql, status.getScheduleId(), status.getSeatId(), status.getStatus().name(), 
+                status.getReservedAt(), status.getReservedBy());
+    }
+
+    @Override
+    public void updateScheduleSeatStatus(ScheduleSeatStatus status) {
+        var sql = """
+                UPDATE schedule_seat_status 
+                SET status = ?, reserved_at = ?, reserved_by = ?
+                WHERE status_id = ?
+                """;
+        jdbcTemplate.update(sql, status.getStatus().name(), status.getReservedAt(), 
+                status.getReservedBy(), status.getStatusId());
+    }
+
+    @Override
+    public Optional<ScheduleSeatStatus> selectScheduleSeatStatusBySeatAndSchedule(Long scheduleId, Long seatId) {
+        var sql = """
+                SELECT status_id, schedule_id, seat_id, status, reserved_at, reserved_by
+                FROM schedule_seat_status
+                WHERE schedule_id = ? AND seat_id = ?
+                """;
+        try {
+            ScheduleSeatStatus status = jdbcTemplate.queryForObject(sql, scheduleSeatStatusRowMapper, scheduleId, seatId);
+            return Optional.ofNullable(status);
+        } catch (EmptyResultDataAccessException e) {
+            return Optional.empty();
+        }
+    }
+
+    @Override
+    public List<ScheduleSeatStatus> selectScheduleSeatStatusByScheduleId(Long scheduleId) {
+        var sql = """
+                SELECT status_id, schedule_id, seat_id, status, reserved_at, reserved_by
+                FROM schedule_seat_status
                 WHERE schedule_id = ?
+                ORDER BY seat_id
                 """;
-        return jdbcTemplate.query(sql, seatRowMapper, scheduleId);
+        return jdbcTemplate.query(sql, scheduleSeatStatusRowMapper, scheduleId);
+    }
+
+    @Override
+    public List<Long> selectReservedSeatIdsByScheduleId(Long scheduleId) {
+        var sql = """
+                SELECT seat_id FROM schedule_seat_status
+                WHERE schedule_id = ? AND status IN ('RESERVED', 'SOLD', 'HELD')
+                """;
+        return jdbcTemplate.queryForList(sql, Long.class, scheduleId);
+    }
+
+    @Override
+    public void deleteScheduleSeatStatusByScheduleAndSeat(Long scheduleId, Long seatId) {
+        var sql = """
+                DELETE FROM schedule_seat_status
+                WHERE schedule_id = ? AND seat_id = ?
+                """;
+        jdbcTemplate.update(sql, scheduleId, seatId);
+    }
+
+    @Override
+    public List<Seat> selectSeatsByCinemaId(Long cinemaId) {
+        return selectSeatsByScreenId(cinemaId);
     }
 
     @Override
     public int countSeatsByCinemaId(Long cinemaId) {
-        // Only count template seats (seats not associated with any specific schedule)
-        // This ensures correct available seats count when creating new schedules
-        var sql = """
-                SELECT COUNT(*) FROM seats WHERE cinema_id = ? AND schedule_id IS NULL
-                """;
+        return countSeatsByScreenId(cinemaId);
+    }
 
-        try (Connection connection = dataSource.getConnection();
-             PreparedStatement preparedStatement = connection.prepareStatement(sql)) {
-
-            preparedStatement.setLong(1, cinemaId);
-            ResultSet resultSet = preparedStatement.executeQuery();
-            if (resultSet.next()) {
-                return resultSet.getInt(1);
-            }
-        } catch (SQLException e) {
-
-            e.printStackTrace();
-        }
-
-        return 0;
-
+    @Override
+    public List<Seat> selectSeatsByScheduleId(Long scheduleId) {
+        // For now, return empty as seats are per screen, not schedule
+        return List.of();
     }
 
     @Override
     public int countSeatsByScheduleId(Long scheduleId) {
-        var sql = """
-                SELECT COUNT(*) FROM seats WHERE schedule_id = ?
-                """;
-
-        try (Connection connection = dataSource.getConnection();
-             PreparedStatement preparedStatement = connection.prepareStatement(sql)) {
-
-            preparedStatement.setLong(1, scheduleId);
-            ResultSet resultSet = preparedStatement.executeQuery();
-            if (resultSet.next()) {
-                return resultSet.getInt(1);
-            }
-        } catch (SQLException e) {
-
-            e.printStackTrace();
-        }
-
         return 0;
-
     }
-
-    @Override
-    public void deleteSeatsById(Long movieId) {
-        var sql = """
-                    DELETE FROM seats where seat_id = ?
-                    """;
-        int res = jdbcTemplate.update(sql,movieId);
-        System.out.println("Delete seat: " + res);
-    }
-
-    @Override
-    public boolean existSeatWithId(Long movieId) {
-        var sql= """
-                SELECT count(seat_id)FROM seats
-               where seat_id=?
-               """;
-        Integer count = jdbcTemplate.queryForObject(sql,Integer.class,movieId);
-        return count!=null && count>0;
-    }
-
-
-    @Override
-    public boolean isSeatOccupied(Long seatId) {
-        var sql = """
-            SELECT is_occupied FROM seats WHERE seat_id = ?
-            """;
-
-        Boolean isOccupied = jdbcTemplate.queryForObject(sql, Boolean.class, seatId);
-        if (isOccupied == null) {
-            throw new ResourceNotFoundException("Seat with id [" + seatId + "] not found");
-        }
-            return isOccupied;
-
-        }
-
-    @Override
-    public void updateSeat(Seat updateSeat) {
-        if(updateSeat.getSeatNumber()!=null){
-            var sql = """
-                    UPDATE seats SET seat_number=? where seat_id=?
-                    """;
-        jdbcTemplate.update(sql,updateSeat.getSeatNumber(),updateSeat.getSeatId());
-        }
-
-        if(updateSeat.getRow()!=null){
-            var sql = """
-                    UPDATE seats SET row=? where seat_id=?
-                    """;
-            jdbcTemplate.update(sql,updateSeat.getRow(),updateSeat.getSeatId());
-        }
-
-        if(updateSeat.getType()!=null){
-            var sql = """
-                    UPDATE seats SET type=? where seat_id=?
-                    """;
-            jdbcTemplate.update(sql,updateSeat.getType(),updateSeat.getSeatId());
-        }
-
-        if(updateSeat.getCinemaId()!=null){
-            var sql = """
-                    UPDATE seats SET cinema_id=? where seat_id=?
-                    """;
-            jdbcTemplate.update(sql,updateSeat.getCinemaId(),updateSeat.getSeatId());
-        }
-
-        if(updateSeat.getScheduleId()!=null){
-            var sql = """
-                    UPDATE seats SET schedule_id=? where seat_id=?
-                    """;
-            jdbcTemplate.update(sql,updateSeat.getScheduleId(),updateSeat.getSeatId());
-        }
-
-        // occupied is boolean and don t need to check for null
-            var sql = """
-                UPDATE seats SET is_occupied=? WHERE seat_id=?
-                """;
-            jdbcTemplate.update(sql, updateSeat.isOccupied(), updateSeat.getSeatId());
-        }
-
-
 }

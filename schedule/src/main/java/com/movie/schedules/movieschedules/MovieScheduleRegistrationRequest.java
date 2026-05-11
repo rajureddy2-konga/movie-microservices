@@ -10,6 +10,8 @@ import java.time.LocalTime;
 /**
  * @author DMITRII LEVKIN on 01/10/2024
  * @project MovieReservationSystem
+ * 
+ * Updated to include screenId for new architecture
  */
 public record MovieScheduleRegistrationRequest(
 
@@ -28,10 +30,13 @@ public record MovieScheduleRegistrationRequest(
         @NotNull(message = "Cinema ID cannot be null")
         Long cinemaId,
 
+        @JsonProperty("screen_id")
+        @NotNull(message = "Screen ID cannot be null")
+        Long screenId,
+
         @JsonProperty("movie_id")
         @NotNull(message = "Movie ID cannot be null")
         Long movieId
-
 
 ) {
 }

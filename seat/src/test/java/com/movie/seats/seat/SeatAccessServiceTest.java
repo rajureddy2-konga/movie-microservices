@@ -34,7 +34,7 @@ class SeatAccessServiceTest extends SeatAbstractDaoUnitTest {
 
         JdbcTemplate jdbcTemplate = getJdbcTemplate();
         jdbcTemplate.update("DELETE FROM seats");
-        underTest = new SeatAccessService(jdbcTemplate, getJdbcTemplate().getDataSource(), new SeatRowMapper());
+        underTest = new SeatAccessService(jdbcTemplate, getJdbcTemplate().getDataSource(), new SeatRowMapper(), new ScheduleSeatStatusRowMapper());
     }
 
     @Test
@@ -44,8 +44,7 @@ class SeatAccessServiceTest extends SeatAbstractDaoUnitTest {
                 .seatNumber(3)
                 .row("A")
                 .type("VIP")
-                .cinemaId(21L)
-                .isOccupied(true)
+                .screenId(21L)
                 .build();
         underTest.insertSeat(seat);
         List<Seat> actual = underTest.selectAllSeats();
@@ -62,8 +61,7 @@ class SeatAccessServiceTest extends SeatAbstractDaoUnitTest {
                 .seatNumber(3)
                 .row("A")
                 .type("VIP")
-                .cinemaId(1L)
-                .isOccupied(false)
+                .screenId(1L)
                 .build();
         underTest.insertSeat(seat);
 
@@ -82,8 +80,7 @@ class SeatAccessServiceTest extends SeatAbstractDaoUnitTest {
             assertThat(c.getSeatNumber()).isEqualTo(3);
             assertThat(c.getRow()).isEqualTo("A");
             assertThat(c.getType()).isEqualTo("VIP");
-            assertThat(c.getCinemaId()).isEqualTo(1L);
-            assertThat(c.isOccupied()).isEqualTo(false);
+            assertThat(c.getScreenId()).isEqualTo(1L);
         });
     }
 
@@ -94,8 +91,7 @@ class SeatAccessServiceTest extends SeatAbstractDaoUnitTest {
                 .seatNumber(1)
                 .row("A")
                 .type("VIP")
-                .cinemaId(cinemaId)
-                .isOccupied(false)
+                .screenId(cinemaId)
                 .build();
         underTest.insertSeat(seat);
         int seatCount = underTest.countSeatsByCinemaId(cinemaId);
@@ -108,8 +104,7 @@ class SeatAccessServiceTest extends SeatAbstractDaoUnitTest {
                 .seatNumber(1)
                 .row("A")
                 .type("VIP")
-                .cinemaId(25L)
-                .isOccupied(true)
+                .screenId(25L)
                 .build();
         underTest.insertSeat(seat);
 
@@ -120,11 +115,8 @@ class SeatAccessServiceTest extends SeatAbstractDaoUnitTest {
                 .orElseThrow();
         seat.setSeatId(seatId);
 
-        underTest.isSeatOccupied(seatId);
-
         Optional<Seat> actual = underTest.selectSeatById(seatId);
         assertThat(actual).isPresent();
-
     }
 
     @Test
@@ -134,8 +126,7 @@ class SeatAccessServiceTest extends SeatAbstractDaoUnitTest {
                 .seatNumber(1)
                 .row("A")
                 .type("VIP")
-                .cinemaId(25L)
-                .isOccupied(false)
+                .screenId(25L)
                 .build();
         underTest.insertSeat(seat);
 
@@ -150,15 +141,12 @@ class SeatAccessServiceTest extends SeatAbstractDaoUnitTest {
         Integer updateSeatNumber = 2;
         String updateRow = "B";
         String updateType = "Standard";
-        Long updateCinemaId = 2L;
-        boolean updateOccupied = false;
+        Long updateScreenId = 2L;
 
         seat.setSeatNumber(updateSeatNumber);
         seat.setRow(updateRow);
-        seat.setCinemaId(updateCinemaId);
-        seat.setOccupied(updateOccupied);
+        seat.setScreenId(updateScreenId);
         seat.setType(updateType);
-
 
         underTest.updateSeat(seat);
         System.out.println("AFTER update: " + seat);
@@ -167,8 +155,7 @@ class SeatAccessServiceTest extends SeatAbstractDaoUnitTest {
             assertThat(s.getSeatNumber()).isEqualTo(updateSeatNumber);
             assertThat(s.getRow()).isEqualTo(updateRow);
             assertThat(s.getType()).isEqualTo(updateType);
-            assertThat(s.getCinemaId()).isEqualTo(updateCinemaId);
-            assertThat(s.isOccupied()).isEqualTo(updateOccupied);
+            assertThat(s.getScreenId()).isEqualTo(updateScreenId);
         });
     }
 }

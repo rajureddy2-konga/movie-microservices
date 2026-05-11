@@ -6,15 +6,19 @@ interface ScheduleRequest {
   start_time: string;
   end_time: string;
   cinema_id: number;
+  screen_id?: number;
   movie_id: number;
+  available_seats?: number;
 }
 
-const mapScheduleToRequest = (schedule: Omit<Schedule, 'scheduleId' | 'availableSeats'>): ScheduleRequest => ({
-  date: schedule.date,
-  start_time: schedule.startTime,
-  end_time: schedule.endTime,
-  cinema_id: schedule.cinemaId,
-  movie_id: schedule.movieId,
+const mapScheduleToRequest = (schedule: Partial<Schedule> & { availableSeats?: number }): ScheduleRequest => ({
+  date: schedule.date || '',
+  start_time: schedule.startTime || '',
+  end_time: schedule.endTime || '',
+  cinema_id: schedule.cinemaId || 0,
+  screen_id: schedule.screenId,
+  movie_id: schedule.movieId || 0,
+  available_seats: schedule.availableSeats,
 });
 
 export const scheduleService = {
@@ -28,7 +32,7 @@ export const scheduleService = {
   },
 
   update(id: number, schedule: Partial<Schedule>): Promise<Schedule> {
-    const request = mapScheduleToRequest(schedule as Omit<Schedule, 'scheduleId' | 'availableSeats'>);
+    const request = mapScheduleToRequest(schedule);
     return api.put<Schedule>(`/api/v1/schedules/${id}`, request);
   },
 

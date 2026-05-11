@@ -65,7 +65,6 @@ import java.util.stream.Collectors;
             throw new ResourceNotFoundException("Cinema with ID " + movieScheduleRegistrationRequest.cinemaId() + " does not exist.");
         }
 
-
         if (!movieClient.existsById(movieScheduleRegistrationRequest.movieId())) {
             throw new ResourceNotFoundException("Movie with ID " + movieScheduleRegistrationRequest.movieId() + " does not exist.");
         }
@@ -92,13 +91,15 @@ import java.util.stream.Collectors;
             }
         }
 
-        TotalSeatsDTO totalSeatsDTO = seatClient.getTotalSeatsByCinemaId(movieScheduleRegistrationRequest.cinemaId());
+        // Get total seats for the screen
+        long screenId = movieScheduleRegistrationRequest.screenId();
+        TotalSeatsDTO totalSeatsDTO = seatClient.getTotalSeatsByScreenId(screenId);
 
         if (totalSeatsDTO == null || totalSeatsDTO.getTotalSeats() == null) {
-            throw new RuntimeException("Unable to fetch seat data for the specified cinema.");
+            throw new RuntimeException("Unable to fetch seat data for the specified screen.");
         }
 
-        log.info("Fetched total seats for cinema {}: {} seats", movieScheduleRegistrationRequest.cinemaId(), totalSeatsDTO.getTotalSeats());
+        log.info("Fetched total seats for screen {}: {} seats", screenId, totalSeatsDTO.getTotalSeats());
 
         MovieSchedule movieSchedule = new MovieSchedule();
         movieSchedule.setDate(scheduleDate);
@@ -106,20 +107,21 @@ import java.util.stream.Collectors;
         movieSchedule.setEndTime(movieScheduleRegistrationRequest.endTime());
         movieSchedule.setAvailableSeats(totalSeatsDTO.totalSeats());
         movieSchedule.setCinemaId(movieScheduleRegistrationRequest.cinemaId());
+        movieSchedule.setScreenId(movieScheduleRegistrationRequest.screenId());
         movieSchedule.setMovieId(movieScheduleRegistrationRequest.movieId());
         
-        log.info("Creating schedule with availableSeats={} for cinema {}", movieSchedule.getAvailableSeats(), movieScheduleRegistrationRequest.cinemaId());
+        log.info("Creating schedule with availableSeats={} for screen {}", movieSchedule.getAvailableSeats(), screenId);
         movieScheduleDAO.createSchedule(movieSchedule);
         log.info("Schedule created with ID: {}, availableSeats: {}", movieSchedule.getScheduleId(), movieSchedule.getAvailableSeats());
 
-        // Create seats for the new schedule
-        log.info("Now creating schedule-specific seats for schedule {}", movieSchedule.getScheduleId());
-        seatClient.createSeatsForSchedule(movieSchedule.getScheduleId(), movieScheduleRegistrationRequest.cinemaId());
+        // Initialize seat availability statuses for the new schedule
+        log.info("Initializing seat availability for schedule {}", movieSchedule.getScheduleId());
+        seatClient.initializeSeatsForSchedule(movieSchedule.getScheduleId(), screenId);
 
         NotificationRequest notificationRequest = new NotificationRequest(
                 movieSchedule.getScheduleId(),
                 "Schedule created Successfully",
-                String.format(" Schedule  id '%s' has been successfully created.", movieSchedule.getScheduleId())
+                String.format("Schedule id '%s' has been successfully created for screen %d.", movieSchedule.getScheduleId(), screenId)
         );
 
         rabbitMqMessageProducer.publish(
@@ -127,8 +129,6 @@ import java.util.stream.Collectors;
                 "internal.exchange",
                 "internal.notification.routing-key"
         );
-
-
     }
     private boolean isOverlapping(LocalTime newStart, LocalTime newEnd, LocalTime existingStart, LocalTime existingEnd) {
         return !(newEnd.isBefore(existingStart) || newStart.isAfter(existingEnd));

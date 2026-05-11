@@ -14,4 +14,5 @@ public record ScheduleDTO(
         LocalTime endTime,
         Integer availableSeats,
         Long cinemaId,
+        Long screenId,
         Long movieId) { }

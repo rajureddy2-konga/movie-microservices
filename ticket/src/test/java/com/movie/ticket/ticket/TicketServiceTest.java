@@ -84,11 +84,11 @@ class TicketServiceTest {
 
         when(seatClient.getSeatById(1L)).thenReturn(seatDTO);
         when(seatClient.getSeatPriceById(1L)).thenReturn(BigDecimal.valueOf(32.00));
-        when(seatClient.getSeatsByCinema(1L)).thenReturn(List.of(seatDTO));
+        when(seatClient.getSeatsByScreen(1L)).thenReturn(List.of(seatDTO));
 
         //mock schedule
         ScheduleDTO scheduleDTO = new ScheduleDTO(1L, LocalDate.parse("2025-12-12"), LocalTime.parse("10:00:00"), LocalTime.parse("12:00:00"),
-                50, 1L, 1L);
+                50, 1L, 1L, 1L);
 
         when(scheduleClient.getScheduleById(1L)).thenReturn(scheduleDTO);
         when(scheduleClient.getStartTime(1L)).thenReturn("10:00 AM");
@@ -137,7 +137,7 @@ class TicketServiceTest {
         SeatDTO seatDTO = new SeatDTO(2L, 3, "B", "VIP", false);
 
 
-        when(seatClient.getSeatsByCinema(2L)).thenReturn(List.of(seatDTO));
+        when(seatClient.getSeatsByScreen(2L)).thenReturn(List.of(seatDTO));
         when(seatClient.getSeatById(2L)).thenReturn(seatDTO);
 
         Ticket existingTicket = new Ticket(1L, 1L, 1L, 1L, 1L, 1L,

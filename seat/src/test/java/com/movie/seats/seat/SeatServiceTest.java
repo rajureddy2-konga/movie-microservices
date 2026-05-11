@@ -38,15 +38,18 @@ class SeatServiceTest {
     private ScheduleClient scheduleClient;
     @Mock
     private TicketClient ticketClient;
+    @Mock
+    private ScheduleSeatStatusDTOMapper scheduleSeatStatusDTOMapper;
     @InjectMocks
     private SeatService seatService;
-    private final  SeatDTOMapper seatDTOMapper = new SeatDTOMapper();
+    private final SeatDTOMapper seatDTOMapper = new SeatDTOMapper();
     @Mock
     private RabbitMqMessageProducer rabbitMqMessageProducer;
 
     @BeforeEach
     void setUp() {
-        underTest = new SeatService(seatDAO,seatDTOMapper,cinemaClient,scheduleClient,ticketClient,rabbitMqMessageProducer);
+        underTest = new SeatService(seatDAO, seatDTOMapper, scheduleSeatStatusDTOMapper, cinemaClient, scheduleClient, ticketClient, rabbitMqMessageProducer);
+        seatService = underTest;
     }
 
     @Test
@@ -58,7 +61,7 @@ class SeatServiceTest {
     @Test
     void getSeat() {
         long seatId = 14;
-        Seat seat = new Seat(seatId,12,"A","VIP",1L,5L,false);
+        Seat seat = new Seat(seatId, 12, "A", "VIP", 1L);
         when(seatDAO.selectSeatById(seatId)).thenReturn(Optional.of(seat));
 
         SeatDTO expected  = seatDTOMapper.apply(seat);
@@ -73,8 +76,7 @@ class SeatServiceTest {
                 2,
                 "A",
                 "VIP",
-                5L,
-                false
+                5L
         );
 
         underTest.registerNewSeat(seatRegistrationRequest);
@@ -83,12 +85,10 @@ class SeatServiceTest {
         verify(seatDAO).insertSeat(seatArgumentCaptor.capture());
         Seat capturedSeat = seatArgumentCaptor.getValue();
 
-
-        assertThat(capturedSeat.getScheduleId()).isEqualTo(seatRegistrationRequest.scheduleId());
+        assertThat(capturedSeat.getScreenId()).isEqualTo(seatRegistrationRequest.screenId());
         assertThat(capturedSeat.getSeatNumber()).isEqualTo(seatRegistrationRequest.seatNumber());
         assertThat(capturedSeat.getRow()).isEqualTo(seatRegistrationRequest.row());
         assertThat(capturedSeat.getType()).isEqualTo(seatRegistrationRequest.type());
-        assertThat(capturedSeat.isOccupied()).isEqualTo(seatRegistrationRequest.isOccupied());
 
         ArgumentCaptor<NotificationRequest> notificationCaptor = ArgumentCaptor.forClass(NotificationRequest.class);
         verify(rabbitMqMessageProducer).publish(
@@ -102,7 +102,7 @@ class SeatServiceTest {
     void getSeatsByCinema() {
         long cinemaId = 1;
         CinemaDTO cinemaDTO = new CinemaDTO(cinemaId,"Amax","NU");
-        Seat seat = new Seat(1L, 2, "A", "VIP", 1L, 5L, false);
+        Seat seat = new Seat(1L, 2, "A", "VIP", 1L);
         when(seatDAO.selectSeatsByCinemaId(cinemaDTO.cinemaId())).thenReturn(List.of(seat));
 
         SeatDTO expected = seatDTOMapper.apply(seat);

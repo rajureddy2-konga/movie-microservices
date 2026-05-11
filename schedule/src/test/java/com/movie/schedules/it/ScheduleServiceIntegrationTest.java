@@ -64,10 +64,11 @@ public class ScheduleServiceIntegrationTest  extends ScheduleAbstractDaoUnitTest
         LocalTime endTime = LocalTime.parse("12:00:00");
 
         long cinemaId = 1;
+        long screenId = 1;
         long movieId = 1;
 
         MovieScheduleRegistrationRequest registrationRequest = new MovieScheduleRegistrationRequest(
-                date, startTime, endTime,  cinemaId, movieId
+                date, startTime, endTime, cinemaId, screenId, movieId
         );
         webTestClient.post()
                 .uri(SCHEDULE_PATH)
@@ -85,9 +86,10 @@ public class ScheduleServiceIntegrationTest  extends ScheduleAbstractDaoUnitTest
         LocalTime endTime = LocalTime.parse("12:00:00");
         int availableSeats = 2;
         long cinemaId = 1;
+        long screenId = 1;
         long movieId = 1;
         MovieScheduleDTO scheduleDTO = new MovieScheduleDTO(scheduleId, date, startTime,
-                endTime, availableSeats, cinemaId, movieId);
+                endTime, availableSeats, cinemaId, screenId, movieId);
         when(scheduleService.getScheduleById(scheduleId)).thenReturn(scheduleDTO);
         webTestClient.get()
                 .uri(SCHEDULE_PATH + "/" + scheduleId)
@@ -109,10 +111,11 @@ public class ScheduleServiceIntegrationTest  extends ScheduleAbstractDaoUnitTest
         LocalTime endTime = LocalTime.parse("12:00:00");
         int availableSeats = 2;
         long cinemaId = 1;
+        long screenId = 1;
         long movieId = 1;
 
 
-        MovieScheduleDTO scheduleDTO = new MovieScheduleDTO(scheduleId, date, startTime, endTime, availableSeats, cinemaId, movieId);
+        MovieScheduleDTO scheduleDTO = new MovieScheduleDTO(scheduleId, date, startTime, endTime, availableSeats, cinemaId, screenId, movieId);
         when(scheduleService.findByMovieId(movieId)).thenReturn(Collections.singletonList(scheduleDTO));
 
 
@@ -137,10 +140,11 @@ public class ScheduleServiceIntegrationTest  extends ScheduleAbstractDaoUnitTest
         LocalTime endTime = LocalTime.parse("12:00:00");
         int availableSeats = 2;
         long cinemaId = 1;
+        long screenId = 1;
         long movieId = 1;
 
 
-        MovieScheduleDTO scheduleDTO = new MovieScheduleDTO(scheduleId, date, startTime, endTime, availableSeats, cinemaId, movieId);
+        MovieScheduleDTO scheduleDTO = new MovieScheduleDTO(scheduleId, date, startTime, endTime, availableSeats, cinemaId, screenId, movieId);
         when(scheduleService.findByCinemaId(cinemaId)).thenReturn(Collections.singletonList(scheduleDTO));
 
 
@@ -165,10 +169,11 @@ public class ScheduleServiceIntegrationTest  extends ScheduleAbstractDaoUnitTest
         LocalTime endTime = LocalTime.parse("12:00:00");
         int availableSeats = 2;
         long cinemaId = 1;
+        long screenId = 1;
         long movieId = 1;
 
 
-        MovieScheduleDTO scheduleDTO = new MovieScheduleDTO(scheduleId, date, startTime, endTime, availableSeats, cinemaId, movieId);
+        MovieScheduleDTO scheduleDTO = new MovieScheduleDTO(scheduleId, date, startTime, endTime, availableSeats, cinemaId, screenId, movieId);
         when(scheduleService.findByCinemaIdAndMovieId(cinemaId, movieId)).thenReturn(Collections.singletonList(scheduleDTO));
 
 
@@ -194,9 +199,10 @@ public class ScheduleServiceIntegrationTest  extends ScheduleAbstractDaoUnitTest
         LocalTime endTime = LocalTime.parse("12:00:00");
         int availableSeats = 2;
         long cinemaId = 1;
+        long screenId = 1;
         long movieId = 1;
 
-        MovieScheduleDTO scheduleDTO = new MovieScheduleDTO(scheduleId, date, startTime, endTime, availableSeats, cinemaId, movieId);
+        MovieScheduleDTO scheduleDTO = new MovieScheduleDTO(scheduleId, date, startTime, endTime, availableSeats, cinemaId, screenId, movieId);
         when(scheduleService.findByDate(date)).thenReturn(Collections.singletonList(scheduleDTO));
 
         webTestClient.get()
@@ -243,9 +249,10 @@ public class ScheduleServiceIntegrationTest  extends ScheduleAbstractDaoUnitTest
         LocalTime endTime = LocalTime.parse("12:00:00");
         int availableSeats = 2;
         long cinemaId = 1;
+        long screenId = 1;
         long movieId = 1;
 
-        MovieScheduleDTO scheduleDTO = new MovieScheduleDTO(scheduleId, date, startTime, endTime, availableSeats, cinemaId, movieId);
+        MovieScheduleDTO scheduleDTO = new MovieScheduleDTO(scheduleId, date, startTime, endTime, availableSeats, cinemaId, screenId, movieId);
         when(scheduleService.getScheduleById(scheduleId)).thenReturn(scheduleDTO);
         webTestClient.delete()
                 .uri(SCHEDULE_PATH + "/{scheduleId}", 1L)

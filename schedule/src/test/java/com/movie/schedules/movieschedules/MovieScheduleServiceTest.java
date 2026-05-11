@@ -54,6 +54,7 @@ class MovieScheduleServiceTest {
     private final LocalTime endTime = LocalTime.parse("12:00:00");
     private final  int availableSeats = 2;
     private final Long cinemaId = 1L;
+    private final Long screenId = 1L;
     private final  Long movieId = 1L;
 
 
@@ -74,12 +75,13 @@ class MovieScheduleServiceTest {
     void createSchedule() {
 
         TotalSeatsDTO mockTotalSeatsDTO = new TotalSeatsDTO(10);
-        when(seatClient.getTotalSeatsByCinemaId(cinemaId)).thenReturn(mockTotalSeatsDTO);
+        long screenId = 1L;
+        when(seatClient.getTotalSeatsByScreenId(screenId)).thenReturn(mockTotalSeatsDTO);
         when(cinemaClient.existsById(cinemaId)).thenReturn(true);
         when(movieClient.existsById(movieId)).thenReturn(true);
 
         MovieScheduleRegistrationRequest registrationRequest = new MovieScheduleRegistrationRequest(
-                date, startTime, endTime, cinemaId, movieId
+                date, startTime, endTime, cinemaId, screenId, movieId
         );
         underTest.createSchedule(registrationRequest);
 
@@ -100,7 +102,7 @@ class MovieScheduleServiceTest {
     @Test
     void findByCinemaId() {
         MovieSchedule movieSchedule = new MovieSchedule(
-                scheduleId, date,startTime,endTime,availableSeats,cinemaId,movieId
+                scheduleId, date,startTime,endTime,availableSeats,cinemaId,screenId,movieId
         );
 
         when(scheduleDAO.selectSchedulesByCinemaId(cinemaId)).thenReturn(List.of(movieSchedule));
@@ -119,7 +121,7 @@ class MovieScheduleServiceTest {
     void findByMovieId() {
 
         MovieSchedule movieSchedule = new MovieSchedule(
-                scheduleId, date,startTime,endTime,availableSeats,cinemaId,movieId
+                scheduleId, date,startTime,endTime,availableSeats,cinemaId,screenId,movieId
         );
 
         when(scheduleDAO.selectSchedulesByMovieId(movieId)).thenReturn(List.of(movieSchedule));
@@ -139,7 +141,7 @@ class MovieScheduleServiceTest {
     void findByDate() {
 
         MovieSchedule movieSchedule = new MovieSchedule(
-                scheduleId, date,startTime,endTime,availableSeats,cinemaId,movieId
+                scheduleId, date,startTime,endTime,availableSeats,cinemaId,screenId,movieId
         );
 
         when(scheduleDAO.findByDate(date)).thenReturn(List.of(movieSchedule));
@@ -157,7 +159,7 @@ class MovieScheduleServiceTest {
     void findByCinemaIdAndMovieId() {
 
         MovieSchedule movieSchedule = new MovieSchedule(
-                scheduleId, date,startTime,endTime,availableSeats,cinemaId,movieId
+                scheduleId, date,startTime,endTime,availableSeats,cinemaId,screenId,movieId
         );
 
         when(scheduleDAO.findByCinemaIdAndMovieId(movieId,cinemaId)).thenReturn(List.of(movieSchedule));
@@ -174,7 +176,7 @@ class MovieScheduleServiceTest {
     @Test
     void updateSchedule() {
         MovieSchedule movieSchedule = new MovieSchedule(
-                scheduleId, date,startTime,endTime,availableSeats,cinemaId,movieId
+                scheduleId, date,startTime,endTime,availableSeats,cinemaId,screenId,movieId
         );
         when(scheduleDAO.selectScheduleById(scheduleId)).thenReturn(Optional.of(movieSchedule));
 

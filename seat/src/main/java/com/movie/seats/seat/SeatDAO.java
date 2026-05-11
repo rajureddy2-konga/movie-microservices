@@ -9,25 +9,27 @@ import java.util.Optional;
  * @project MovieReservationSystem
  */
 public interface SeatDAO {
+    // Seat operations
     List<Seat> selectAllSeats();
     Optional<Seat> selectSeatById(Long seatId);
-
     void insertSeat(Seat seat);
+    void updateSeat(Seat updateSeat);
+    List<Seat> selectSeatsByScreenId(Long screenId);
+    int countSeatsByScreenId(Long screenId);
+    void deleteSeatsById(Long seatId);
+    boolean existSeatWithId(Long seatId);
 
-    boolean isSeatOccupied(Long seatId);
-
-
-    void  updateSeat(Seat updateSeat);
-
+    // Alias for backward compatibility
     List<Seat> selectSeatsByCinemaId(Long cinemaId);
-
-    List<Seat> selectSeatsByScheduleId(Long scheduleId);
-
     int countSeatsByCinemaId(Long cinemaId);
-
+    List<Seat> selectSeatsByScheduleId(Long scheduleId);
     int countSeatsByScheduleId(Long scheduleId);
 
-    void deleteSeatsById(Long seatId);
-
-    boolean  existSeatWithId(Long seatId);
+    // ScheduleSeatStatus operations
+    void insertScheduleSeatStatus(ScheduleSeatStatus status);
+    void updateScheduleSeatStatus(ScheduleSeatStatus status);
+    Optional<ScheduleSeatStatus> selectScheduleSeatStatusBySeatAndSchedule(Long scheduleId, Long seatId);
+    List<ScheduleSeatStatus> selectScheduleSeatStatusByScheduleId(Long scheduleId);
+    List<Long> selectReservedSeatIdsByScheduleId(Long scheduleId);
+    void deleteScheduleSeatStatusByScheduleAndSeat(Long scheduleId, Long seatId);
 }

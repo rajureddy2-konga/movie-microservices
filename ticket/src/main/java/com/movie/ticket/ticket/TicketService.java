@@ -162,7 +162,7 @@ public class TicketService {
 
         Long cinemaId = ticketRegistrationRequest.cinemaId();
         Long seatId = ticketRegistrationRequest.seatId();
-        boolean isSeatValid = seatClient.getSeatsByCinema(cinemaId)
+        boolean isSeatValid = seatClient.getSeatsByScreen(cinemaId)
                 .stream()
                 .anyMatch(seat -> seat.seatId().equals(seatId));
         //validation
@@ -174,7 +174,7 @@ public class TicketService {
         if (scheduleDTO.availableSeats() <= 0) {
             List<Long> reservedSeatIds = Optional.ofNullable(getReservedSeatIdsBySchedule(ticketRegistrationRequest.scheduleId()))
                     .orElse(Collections.emptyList());
-            int totalSeatCount = seatClient.getTotalSeatsByCinemaId(scheduleDTO.cinemaId()).totalSeats();
+            int totalSeatCount = seatClient.getTotalSeatsByScreenId(scheduleDTO.cinemaId()).totalSeats();
             int actualAvailableSeats = totalSeatCount - reservedSeatIds.size();
 
             if (actualAvailableSeats <= 0) {
@@ -193,6 +193,9 @@ public class TicketService {
         if (isSeatReservedForSchedule(ticketRegistrationRequest.scheduleId(), ticketRegistrationRequest.seatId())) {
             throw new AlreadyOccupiedException("The selected seat is already reserved for this showtime.");
         }
+
+        // mark the specific seat as sold for this schedule
+        seatClient.markSeatSold(ticketRegistrationRequest.seatId(), ticketRegistrationRequest.scheduleId(), userDTO.userId());
 
         // decrease available seats
         scheduleClient.decreaseAvailableSeats(ticketRegistrationRequest.scheduleId());
@@ -279,7 +282,7 @@ public class TicketService {
 
         Long cinemaId = ticketWithPaymentRequest.getCinemaId();
         Long seatId = ticketWithPaymentRequest.getSeatId();
-        boolean isSeatValid = seatClient.getSeatsByCinema(cinemaId)
+        boolean isSeatValid = seatClient.getSeatsByScreen(cinemaId)
                 .stream()
                 .anyMatch(seat -> seat.seatId().equals(seatId));
         
@@ -291,7 +294,7 @@ public class TicketService {
         if (scheduleDTO.availableSeats() <= 0) {
             List<Long> reservedSeatIds = Optional.ofNullable(getReservedSeatIdsBySchedule(ticketWithPaymentRequest.getScheduleId()))
                     .orElse(Collections.emptyList());
-            int totalSeatCount = seatClient.getTotalSeatsByCinemaId(scheduleDTO.cinemaId()).totalSeats();
+            int totalSeatCount = seatClient.getTotalSeatsByScreenId(scheduleDTO.cinemaId()).totalSeats();
             int actualAvailableSeats = totalSeatCount - reservedSeatIds.size();
 
             if (actualAvailableSeats <= 0) {
@@ -341,6 +344,9 @@ public class TicketService {
             log.error("Payment processing error: {}", e.getMessage());
             throw new HandleRuntimeException("Payment failed: " + e.getMessage());
         }
+
+        // mark the specific seat as sold for this schedule
+        seatClient.markSeatSold(ticketWithPaymentRequest.getSeatId(), ticketWithPaymentRequest.getScheduleId(), userDTO.userId());
 
         // ONLY after payment succeeds, decrease available seats and book the ticket
         scheduleClient.decreaseAvailableSeats(ticketWithPaymentRequest.getScheduleId());
@@ -401,7 +407,8 @@ public class TicketService {
             changes = true;
         }
 
-        if (ticketUpdateRequest.seatId() != null && !ticketUpdateRequest.seatId().equals(ticket.getSeatId())) {
+        boolean seatChanged = ticketUpdateRequest.seatId() != null && !ticketUpdateRequest.seatId().equals(ticket.getSeatId());
+        if (seatChanged) {
             SeatDTO seatDTO = seatClient.getSeatById(ticketUpdateRequest.seatId());
             if (seatDTO == null) {
                 throw new ResourceNotFoundException("Seat not found.");
@@ -415,7 +422,7 @@ public class TicketService {
 
         Long effectiveCinemaId = ticketUpdateRequest.cinemaId() != null ? ticketUpdateRequest.cinemaId() : ticket.getCinemaId();
         Long effectiveSeatId = ticketUpdateRequest.seatId() != null ? ticketUpdateRequest.seatId() : ticket.getSeatId();
-        boolean isSeatValid = seatClient.getSeatsByCinema(effectiveCinemaId)
+        boolean isSeatValid = seatClient.getSeatsByScreen(effectiveCinemaId)
                 .stream()
                 .anyMatch(seat -> seat.seatId().equals(effectiveSeatId));
 
@@ -435,6 +442,11 @@ public class TicketService {
 
         if (!changes) {
             throw new ResourceNotFoundException("No changes were made.");
+        }
+
+        if (ticketUpdateRequest.seatId() != null && !ticketUpdateRequest.seatId().equals(oldSeatId)) {
+            seatClient.updateSeatOccupation(oldSeatId, false);
+            seatClient.updateSeatOccupation(ticket.getSeatId(), true);
         }
 
         ticketDAO.updateTicket(ticket);

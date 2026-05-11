@@ -43,19 +43,22 @@ public class MovieSchedule {
     private Integer availableSeats;
     @Column(name = "cinema_id")
     private Long cinemaId;
+    @Column(name = "screen_id")
+    private Long screenId;
     @Column(name = "movie_id")
     private Long movieId;
 
     public MovieSchedule() {
     }
 
-    public MovieSchedule(Long scheduleId, LocalDate date, LocalTime startTime, LocalTime endTime, Integer availableSeats, Long cinemaId, Long movieId) {
+    public MovieSchedule(Long scheduleId, LocalDate date, LocalTime startTime, LocalTime endTime, Integer availableSeats, Long cinemaId, Long screenId, Long movieId) {
         this.scheduleId = scheduleId;
         this.date = date;
         this.startTime = startTime;
         this.endTime = endTime;
         this.availableSeats = availableSeats;
         this.cinemaId = cinemaId;
+        this.screenId = screenId;
         this.movieId = movieId;
     }
 
@@ -107,6 +110,14 @@ public class MovieSchedule {
         this.cinemaId = cinemaId;
     }
 
+    public Long getScreenId() {
+        return screenId;
+    }
+
+    public void setScreenId(Long screenId) {
+        this.screenId = screenId;
+    }
+
     public Long getMovieId() {
         return movieId;
     }
@@ -126,6 +137,7 @@ public class MovieSchedule {
         private LocalTime endTime;
         private Integer availableSeats;
         private Long cinemaId;
+        private Long screenId;
         private Long movieId;
 
         public MovieScheduleBuilder scheduleId(Long scheduleId) {
@@ -158,13 +170,18 @@ public class MovieSchedule {
             return this;
         }
 
+        public MovieScheduleBuilder screenId(Long screenId) {
+            this.screenId = screenId;
+            return this;
+        }
+
         public MovieScheduleBuilder movieId(Long movieId) {
             this.movieId = movieId;
             return this;
         }
 
         public MovieSchedule build() {
-            return new MovieSchedule(scheduleId, date, startTime, endTime, availableSeats, cinemaId, movieId);
+            return new MovieSchedule(scheduleId, date, startTime, endTime, availableSeats, cinemaId, screenId, movieId);
         }
     }
 
@@ -173,11 +190,11 @@ public class MovieSchedule {
         if (this == o) return true;
         if (o == null || getClass() != o.getClass()) return false;
         MovieSchedule that = (MovieSchedule) o;
-        return Objects.equals(scheduleId, that.scheduleId) && Objects.equals(date, that.date) && Objects.equals(startTime, that.startTime) && Objects.equals(endTime, that.endTime) && Objects.equals(availableSeats, that.availableSeats) && Objects.equals(cinemaId, that.cinemaId) && Objects.equals(movieId, that.movieId);
+        return Objects.equals(scheduleId, that.scheduleId) && Objects.equals(date, that.date) && Objects.equals(startTime, that.startTime) && Objects.equals(endTime, that.endTime) && Objects.equals(availableSeats, that.availableSeats) && Objects.equals(cinemaId, that.cinemaId) && Objects.equals(screenId, that.screenId) && Objects.equals(movieId, that.movieId);
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(scheduleId, date, startTime, endTime, availableSeats, cinemaId, movieId);
+        return Objects.hash(scheduleId, date, startTime, endTime, availableSeats, cinemaId, screenId, movieId);
     }
 }

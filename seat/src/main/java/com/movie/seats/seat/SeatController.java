@@ -1,8 +1,8 @@
 package com.movie.seats.seat;
 
-
-import com.movie.common.CinemaDTO;
-import jakarta.validation.Valid;
+import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
@@ -14,13 +14,13 @@ import org.springframework.validation.BindingResult;
 import org.springframework.validation.ObjectError;
 import org.springframework.web.bind.annotation.*;
 
-import java.math.BigDecimal;
-import java.util.ArrayList;
-import java.util.List;
+import jakarta.validation.Valid;
 
 /**
  * @author DMITRII LEVKIN on 26/09/2024
  * @project MovieReservationSystem
+ * 
+ * Refactored controller for new seat-screen-schedule architecture
  */
 @RestController
 @RequestMapping(path = "api/v1/seats")
@@ -45,8 +45,12 @@ public class SeatController {
             return ResponseEntity.badRequest().body(errorMessage);
         }
 
-        seatService.registerNewSeat(seatRegistrationRequest);
-        return ResponseEntity.status(HttpStatus.CREATED).build();
+        try {
+            seatService.createSeatsForScreen(seatRegistrationRequest.screenId(), 5, 8);
+            return ResponseEntity.status(HttpStatus.CREATED).build();
+        } catch (Exception e) {
+            return ResponseEntity.badRequest().body(e.getMessage());
+        }
     }
 
     @GetMapping
@@ -54,18 +58,16 @@ public class SeatController {
         return seatService.getAllSeats();
     }
 
-
     @GetMapping("/{seatId}")
     public ResponseEntity<SeatDTO> getSeat(@PathVariable("seatId") Long seatId) {
         SeatDTO seatDTO = seatService.getSeat(seatId);
         return ResponseEntity.ok(seatDTO);
     }
 
-
-    @GetMapping("/cinema/{cinemaId}")
-    public List<SeatDTO> getSeatsByCinema(@PathVariable Long cinemaId) {
-        log.info("Fetching seats for cinema with ID: {}", cinemaId);
-        return seatService.getSeatsByCinema(cinemaId);
+    @GetMapping("/screen/{screenId}")
+    public List<SeatDTO> getSeatsByScreen(@PathVariable Long screenId) {
+        log.info("Fetching seats for screen with ID: {}", screenId);
+        return seatService.getSeatsByScreen(screenId);
     }
 
     @GetMapping("/schedule/{scheduleId}")
@@ -74,23 +76,11 @@ public class SeatController {
         return seatService.getSeatsBySchedule(scheduleId);
     }
 
-    @GetMapping("/cinema/{cinemaId}/total-seats")
-    public TotalSeatsDTO getTotalSeatsByCinema(@PathVariable Long cinemaId) {
-        log.info("Fetching total seats for cinema: {}", cinemaId);
-        int totalSeats = seatService.getTotalSeatsByCinemaId(cinemaId);
+    @GetMapping("/screen/{screenId}/total-seats")
+    public TotalSeatsDTO getTotalSeatsByScreen(@PathVariable Long screenId) {
+        log.info("Fetching total seats for screen: {}", screenId);
+        int totalSeats = seatService.getTotalSeatsByScreenId(screenId);
         return new TotalSeatsDTO(totalSeats);
-    }
-
-    @GetMapping("/{seatId}/is-occupied")
-    public ResponseEntity<?> checkSeatOccupation(@PathVariable("seatId") Long seatId) {
-        boolean isOccupied = seatService.isSeatOccupied(seatId);
-        return ResponseEntity.ok(isOccupied);
-    }
-
-    @PutMapping("/{seatId}/update-occupation")
-    public ResponseEntity<?> updateSeatOccupation(@PathVariable("seatId") Long seatId, @RequestBody boolean isOccupied) {
-        seatService.updateSeatOccupation(seatId, isOccupied);
-        return ResponseEntity.ok(isOccupied);
     }
 
     @PutMapping("{seatId}")
@@ -100,10 +90,12 @@ public class SeatController {
         return ResponseEntity.status(HttpStatus.OK).build();
     }
 
-    @PostMapping("/schedule/{scheduleId}/create-all")
-    public ResponseEntity<?> createSeatsForSchedule(@PathVariable("scheduleId") Long scheduleId, @RequestParam("cinemaId") Long cinemaId) {
-        log.info("Creating seats for schedule ID: {} and cinema ID: {}", scheduleId, cinemaId);
-        seatService.createSeatsForSchedule(scheduleId, cinemaId);
+    @PostMapping("/schedule/{scheduleId}/initialize")
+    public ResponseEntity<?> initializeSeatsForSchedule(
+            @PathVariable("scheduleId") Long scheduleId, 
+            @RequestParam("screenId") Long screenId) {
+        log.info("Initializing seats for schedule ID: {} on screen ID: {}", scheduleId, screenId);
+        seatService.initializeSeatsForSchedule(scheduleId, screenId);
         return ResponseEntity.status(HttpStatus.CREATED).build();
     }
 
@@ -113,20 +105,84 @@ public class SeatController {
     }
 
     @GetMapping("/{seatId}/price")
-    public ResponseEntity<?> getSeatPrice(@PathVariable Long seatId) {
+    public ResponseEntity<?> getSeatPriceById(@PathVariable Long seatId) {
         BigDecimal price = seatService.getSeatPrice(seatId);
         return ResponseEntity.ok(price);
     }
 
-    @PostMapping("/load-csv")
-    public ResponseEntity<String> loadSeatsFromCSV() {
-        seatService.loadSeatsFromCSV();
-        return ResponseEntity.ok("Seats loaded successfully.");
-    }
     @DeleteMapping("/{seatId}")
     public ResponseEntity<?> deleteSeat(@PathVariable Long seatId) {
-        log.info("Delete seat: {}",seatId);
+        log.info("Delete seat: {}", seatId);
         seatService.deleteSeatById(seatId);
         return ResponseEntity.status(HttpStatus.OK).build();
+    }
+
+    // =============== SCHEDULE SEAT STATUS ENDPOINTS ===============
+
+    @PostMapping("/{seatId}/reserve")
+    public ResponseEntity<?> reserveSeat(
+            @PathVariable Long seatId,
+            @RequestParam Long scheduleId,
+            @RequestParam Long userId) {
+        log.info("Reserve seat {} for schedule {}", seatId, scheduleId);
+        seatService.reserveSeat(scheduleId, seatId, userId);
+        return ResponseEntity.status(HttpStatus.OK).build();
+    }
+
+    @PostMapping("/{seatId}/sell")
+    public ResponseEntity<?> markSeatSold(
+            @PathVariable Long seatId,
+            @RequestParam Long scheduleId,
+            @RequestParam Long userId) {
+        log.info("Mark seat {} as SOLD for schedule {}", seatId, scheduleId);
+        seatService.markSeatSold(scheduleId, seatId, userId);
+        return ResponseEntity.status(HttpStatus.OK).build();
+    }
+
+    @PostMapping("/{seatId}/hold")
+    public ResponseEntity<?> holdSeat(
+            @PathVariable Long seatId,
+            @RequestParam Long scheduleId,
+            @RequestParam Long userId) {
+        log.info("Hold seat {} for schedule {}", seatId, scheduleId);
+        seatService.holdSeat(scheduleId, seatId, userId);
+        return ResponseEntity.status(HttpStatus.OK).build();
+    }
+
+    @PutMapping("/{seatId}/update-occupation")
+    public ResponseEntity<?> updateSeatOccupation(
+            @PathVariable Long seatId,
+            @RequestParam boolean occupied) {
+        log.info("Update seat occupation for seat {} to {}", seatId, occupied);
+        seatService.updateSeatOccupation(seatId, occupied);
+        return ResponseEntity.status(HttpStatus.OK).build();
+    }
+
+    @PostMapping("/{seatId}/release")
+    public ResponseEntity<?> releaseSeat(
+            @PathVariable Long seatId,
+            @RequestParam Long scheduleId) {
+        log.info("Release seat {} for schedule {}", seatId, scheduleId);
+        seatService.releaseSeat(scheduleId, seatId);
+        return ResponseEntity.status(HttpStatus.OK).build();
+    }
+
+    @GetMapping("/schedule/{scheduleId}/reserved")
+    public ResponseEntity<List<Long>> getReservedSeatIds(@PathVariable Long scheduleId) {
+        log.info("Fetching reserved/sold seat IDs for schedule {}", scheduleId);
+        List<Long> reservedIds = seatService.getReservedSeatIds(scheduleId);
+        return ResponseEntity.ok(reservedIds);
+    }
+
+    @GetMapping("/schedule/{scheduleId}/available-count")
+    public ResponseEntity<Integer> getAvailableSeatsCount(@PathVariable Long scheduleId) {
+        int count = seatService.getAvailableSeatsCount(scheduleId);
+        return ResponseEntity.ok(count);
+    }
+
+    @GetMapping("/schedule/{scheduleId}/statuses")
+    public ResponseEntity<List<ScheduleSeatStatusDTO>> getScheduleSeatStatuses(@PathVariable Long scheduleId) {
+        List<ScheduleSeatStatusDTO> statuses = seatService.getScheduleSeatStatuses(scheduleId);
+        return ResponseEntity.ok(statuses);
     }
 }

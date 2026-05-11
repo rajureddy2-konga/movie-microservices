@@ -9,7 +9,7 @@ import java.util.function.Function;
  * @project MovieReservationSystem
  */
 @Service
-public class SeatDTOMapper implements Function<Seat,SeatDTO> {
+public class SeatDTOMapper implements Function<Seat, SeatDTO> {
     @Override
     public SeatDTO apply(Seat seat) {
         return new SeatDTO(
@@ -17,10 +17,7 @@ public class SeatDTOMapper implements Function<Seat,SeatDTO> {
                 seat.getSeatNumber(),
                 seat.getRow(),
                 seat.getType(),
-                seat.getCinemaId(),
-                seat.getScheduleId(),
-                seat.isOccupied()
-
+                seat.getScreenId()
         );
     }
 }

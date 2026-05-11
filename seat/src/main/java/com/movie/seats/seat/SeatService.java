@@ -1,16 +1,10 @@
 package com.movie.seats.seat;
 
-
-
-
-
-
 import com.movie.amqp.RabbitMqMessageProducer;
 import com.movie.client.cinemaClient.CinemaClient;
 import com.movie.client.notification.NotificationRequest;
 import com.movie.client.scheduleClient.ScheduleClient;
 import com.movie.client.ticketClient.TicketClient;
-import com.movie.common.ScheduleDTO;
 import com.opencsv.CSVReader;
 import com.opencsv.exceptions.CsvValidationException;
 import jakarta.transaction.Transactional;
@@ -31,7 +25,8 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
-import java.util.List;
+import java.time.LocalDateTime;
+import com.movie.common.ScheduleDTO;
 
 /**
  * @author DMITRII LEVKIN on 26/09/2024
@@ -44,6 +39,7 @@ public class SeatService {
 
     private final SeatDAO seatDAO;
     private final SeatDTOMapper seatDTOMapper;
+    private final ScheduleSeatStatusDTOMapper scheduleSeatStatusDTOMapper;
     private final CinemaClient cinemaClient;
     private final ScheduleClient scheduleClient;
     private final TicketClient ticketClient;
@@ -58,9 +54,10 @@ public class SeatService {
 
 
 
-    public SeatService(@Qualifier("seatJdbc") SeatDAO seatDAO, SeatDTOMapper seatDTOMapper, CinemaClient cinemaClient, ScheduleClient scheduleClient, TicketClient ticketClient, RabbitMqMessageProducer rabbitMqMessageProducer) {
+    public SeatService(@Qualifier("seatJdbc") SeatDAO seatDAO, SeatDTOMapper seatDTOMapper, ScheduleSeatStatusDTOMapper scheduleSeatStatusDTOMapper, CinemaClient cinemaClient, ScheduleClient scheduleClient, TicketClient ticketClient, RabbitMqMessageProducer rabbitMqMessageProducer) {
         this.seatDAO = seatDAO;
         this.seatDTOMapper = seatDTOMapper;
+        this.scheduleSeatStatusDTOMapper = scheduleSeatStatusDTOMapper;
         this.cinemaClient = cinemaClient;
         this.scheduleClient = scheduleClient;
         this.ticketClient = ticketClient;
@@ -103,8 +100,7 @@ public class SeatService {
         Seat seat = new Seat();
         seat.setSeatNumber(seatRegistrationRequest.seatNumber());
         seat.setRow(seatRegistrationRequest.row());
-        seat.setScheduleId(seatRegistrationRequest.scheduleId());
-        seat.setOccupied(seatRegistrationRequest.isOccupied());
+        seat.setScreenId(seatRegistrationRequest.screenId());
 
         SeatType seatType = SeatType.valueOf(seatRegistrationRequest.type().toUpperCase());
         seat.setType(seatType.name());
@@ -114,7 +110,7 @@ public class SeatService {
 
 
         NotificationRequest notificationRequest = new NotificationRequest(
-                seat.getCinemaId(), "New seats created", "The cinema has been created."
+                seat.getScreenId(), "New seats created", "The seats have been created."
         );
 
         rabbitMqMessageProducer.publish(
@@ -124,16 +120,26 @@ public class SeatService {
         );
     }
 
-    public List<SeatDTO> getSeatsByCinema(Long cinemaId) {
-        return seatDAO.selectSeatsByCinemaId(cinemaId)
+    public List<SeatDTO> getSeatsByScreen(Long screenId) {
+        return seatDAO.selectSeatsByScreenId(screenId)
                 .stream()
                 .map(seatDTOMapper)
                 .collect(Collectors.toList());
     }
 
+    public List<SeatDTO> getSeatsByCinema(Long cinemaId) {
+        return getSeatsByScreen(cinemaId);
+    }
+
+    public int getTotalSeatsByCinemaId(Long cinemaId) {
+        return getTotalSeatsByScreenId(cinemaId);
+    }
+
     public List<SeatAvailabilityDTO> getSeatsBySchedule(Long scheduleId) {
-        List<Seat> seats = seatDAO.selectSeatsByScheduleId(scheduleId);
-        List<Long> reservedSeatIds = Optional.ofNullable(ticketClient.getReservedSeatIds(scheduleId)).orElse(Collections.emptyList());
+        ScheduleDTO schedule = scheduleClient.getScheduleById(scheduleId);
+        Long screenId = schedule.screenId();
+        List<Seat> seats = seatDAO.selectSeatsByScreenId(screenId);
+        List<Long> reservedSeatIds = seatDAO.selectReservedSeatIdsByScheduleId(scheduleId);
 
         return seats.stream()
                 .map(seat -> new SeatAvailabilityDTO(
@@ -141,11 +147,11 @@ public class SeatService {
                         seat.getSeatNumber(),
                         seat.getRow(),
                         seat.getType(),
-                        seat.getCinemaId(),
-                        seat.getScheduleId(),
-                        reservedSeatIds.contains(seat.getSeatId())
+                        seat.getScreenId(),
+                        scheduleId,
+                        !reservedSeatIds.contains(seat.getSeatId())
                 ))
-                .sorted((first, second) -> {
+                .sorted((SeatAvailabilityDTO first, SeatAvailabilityDTO second) -> {
                     int rowComparison = first.row().compareTo(second.row());
                     if (rowComparison != 0) {
                         return rowComparison;
@@ -155,32 +161,29 @@ public class SeatService {
                 .collect(Collectors.toList());
     }
 
-    private void ensureDefaultSeatsForCinema(Long cinemaId) {
-        if (cinemaId == null) {
+    private void ensureDefaultSeatsForScreen(Long screenId) {
+        if (screenId == null) {
             return;
         }
-        int existingCount = seatDAO.countSeatsByCinemaId(cinemaId);
+        int existingCount = seatDAO.countSeatsByScreenId(screenId);
         if (existingCount > 0) {
-            log.debug("Template seats already exist for cinema {}: {} seats", cinemaId, existingCount);
+            log.debug("Template seats already exist for screen {}: {} seats", screenId, existingCount);
             return;
         }
-        log.info("No template seats found for cinema {}. Generating default seat inventory (40 seats: 5 rows x 8 seats).", cinemaId);
-        generateDefaultSeatsForCinema(cinemaId);
-        log.info("Successfully created template seats for cinema {}", cinemaId);
+        log.info("No template seats found for screen {}. Generating default seat inventory (40 seats: 5 rows x 8 seats).", screenId);
+        generateDefaultSeatsForScreen(screenId, 5, 8);
+        log.info("Successfully created template seats for screen {}", screenId);
     }
 
-    private void generateDefaultSeatsForCinema(Long cinemaId) {
-        List<String> rows = List.of("A", "B", "C", "D", "E");
-        int seatsPerRow = 8;
-
-        for (String row : rows) {
+    private void generateDefaultSeatsForScreen(Long screenId, int rows, int seatsPerRow) {
+        for (int r = 0; r < rows; r++) {
+            String row = String.valueOf((char)('A' + r));
             for (int seatNumber = 1; seatNumber <= seatsPerRow; seatNumber++) {
                 Seat seat = new Seat();
-                seat.setCinemaId(cinemaId);
+                seat.setScreenId(screenId);
                 seat.setRow(row);
                 seat.setSeatNumber(seatNumber);
                 seat.setType(getDefaultSeatType(row, seatNumber));
-                seat.setOccupied(false);
                 seatDAO.insertSeat(seat);
             }
         }
@@ -221,18 +224,13 @@ public class SeatService {
             changes = true;
         }
 
-        if (seatUpdateRequest.cinemaId() != null && !seat.getCinemaId().equals(seatUpdateRequest.cinemaId())) {
-            seat.setCinemaId(seatUpdateRequest.cinemaId());
+        if (seatUpdateRequest.screenId() != null && !seat.getScreenId().equals(seatUpdateRequest.screenId())) {
+            seat.setScreenId(seatUpdateRequest.screenId());
             changes = true;
         }
 
-        if (seatUpdateRequest.scheduleId() != null && !seat.getScheduleId().equals(seatUpdateRequest.scheduleId())) {
-            seat.setScheduleId(seatUpdateRequest.scheduleId());
-            changes = true;
-        }
-
-        if (seatUpdateRequest.isOccupied() != null && seat.isOccupied() != seatUpdateRequest.isOccupied()) {
-            seat.setOccupied(seatUpdateRequest.isOccupied());
+        if (seatUpdateRequest.screenId() != null && !seat.getScreenId().equals(seatUpdateRequest.screenId())) {
+            seat.setScreenId(seatUpdateRequest.screenId());
             changes = true;
         }
 
@@ -243,44 +241,77 @@ public class SeatService {
 
     }
 
-    public void createSeatsForSchedule(Long scheduleId, Long cinemaId) {
-        log.info("createSeatsForSchedule called: scheduleId={}, cinemaId={}", scheduleId, cinemaId);
+    public void initializeSeatsForSchedule(Long scheduleId, Long screenId) {
+        log.info("initializeSeatsForSchedule called: scheduleId={}, screenId={}", scheduleId, screenId);
         
-        // Check if seats already exist for this schedule
-        int existingScheduleSeats = seatDAO.countSeatsByScheduleId(scheduleId);
-        if (existingScheduleSeats > 0) {
-            log.warn("Seats already exist for schedule {}: {} seats. Skipping creation.", scheduleId, existingScheduleSeats);
-            return;
+        // Ensure screen has template seats
+        ensureDefaultSeatsForScreen(screenId);
+        
+        // Create schedule_seat_status records for all screen seats with AVAILABLE status
+        List<Seat> screenSeats = seatDAO.selectSeatsByScreenId(screenId);
+        for (Seat seat : screenSeats) {
+            // Check if status already exists (shouldn't happen, but be safe)
+            Optional<ScheduleSeatStatus> existing = seatDAO.selectScheduleSeatStatusBySeatAndSchedule(scheduleId, seat.getSeatId());
+            if (existing.isEmpty()) {
+                ScheduleSeatStatus status = new ScheduleSeatStatus(scheduleId, seat.getSeatId(), SeatStatus.AVAILABLE);
+                seatDAO.insertScheduleSeatStatus(status);
+            }
         }
+        
+        log.info("Initialized {} seats for schedule {}", screenSeats.size(), scheduleId);
+    }
 
-        // Ensure template seats exist for this cinema
-        log.info("Ensuring template seats exist for cinema {}", cinemaId);
-        ensureDefaultSeatsForCinema(cinemaId);
-        
-        // Get all template seats for the cinema (only seats with schedule_id = NULL)
-        List<Seat> cinemaSeats = seatDAO.selectSeatsByCinemaId(cinemaId);
-        
-        if (cinemaSeats.isEmpty()) {
-            log.error("No template seats found for cinema {} when creating seats for schedule {}", cinemaId, scheduleId);
-            throw new RuntimeException("No template seats available for cinema " + cinemaId);
+    public void reserveSeat(Long scheduleId, Long seatId, Long userId) {
+        updateSeatStatus(scheduleId, seatId, SeatStatus.RESERVED, userId);
+    }
+
+    public void markSeatSold(Long scheduleId, Long seatId, Long userId) {
+        updateSeatStatus(scheduleId, seatId, SeatStatus.SOLD, userId);
+    }
+
+    public void holdSeat(Long scheduleId, Long seatId, Long userId) {
+        updateSeatStatus(scheduleId, seatId, SeatStatus.HELD, userId);
+    }
+
+    public void releaseSeat(Long scheduleId, Long seatId) {
+        seatDAO.deleteScheduleSeatStatusByScheduleAndSeat(scheduleId, seatId);
+    }
+
+    public List<Long> getReservedSeatIds(Long scheduleId) {
+        return seatDAO.selectReservedSeatIdsByScheduleId(scheduleId);
+    }
+
+    public int getAvailableSeatsCount(Long scheduleId) {
+        ScheduleDTO schedule = scheduleClient.getScheduleById(scheduleId);
+        Long screenId = schedule.screenId();
+        int total = seatDAO.countSeatsByScreenId(screenId);
+        int reserved = seatDAO.selectReservedSeatIdsByScheduleId(scheduleId).size();
+        return total - reserved;
+    }
+
+    public List<ScheduleSeatStatusDTO> getScheduleSeatStatuses(Long scheduleId) {
+        return seatDAO.selectScheduleSeatStatusByScheduleId(scheduleId).stream()
+                .map(scheduleSeatStatusDTOMapper)
+                .collect(Collectors.toList());
+    }
+
+    private void updateSeatStatus(Long scheduleId, Long seatId, SeatStatus status, Long userId) {
+        Optional<ScheduleSeatStatus> existing = seatDAO.selectScheduleSeatStatusBySeatAndSchedule(scheduleId, seatId);
+        if (existing.isPresent()) {
+            ScheduleSeatStatus s = existing.get();
+            s.setStatus(status);
+            if (userId != null) s.setReservedBy(userId);
+            s.setReservedAt(LocalDateTime.now());
+            seatDAO.updateScheduleSeatStatus(s);
+        } else {
+            ScheduleSeatStatus s = new ScheduleSeatStatus();
+            s.setScheduleId(scheduleId);
+            s.setSeatId(seatId);
+            s.setStatus(status);
+            if (userId != null) s.setReservedBy(userId);
+            s.setReservedAt(LocalDateTime.now());
+            seatDAO.insertScheduleSeatStatus(s);
         }
-        
-        log.info("Creating {} schedule-specific seats for schedule {} by copying template seats", cinemaSeats.size(), scheduleId);
-        
-        // Create seats for the schedule by copying from cinema seats
-        for (Seat cinemaSeat : cinemaSeats) {
-            Seat scheduleSeat = new Seat();
-            scheduleSeat.setCinemaId(cinemaId);
-            scheduleSeat.setScheduleId(scheduleId);
-            scheduleSeat.setRow(cinemaSeat.getRow());
-            scheduleSeat.setSeatNumber(cinemaSeat.getSeatNumber());
-            scheduleSeat.setType(cinemaSeat.getType());
-            scheduleSeat.setOccupied(false);
-            
-            seatDAO.insertSeat(scheduleSeat);
-        }
-        
-        log.info("Successfully created {} schedule-specific seats for schedule {}", cinemaSeats.size(), scheduleId);
     }
 
 
@@ -344,7 +375,7 @@ public class SeatService {
             Seat seat = new Seat();
             seat.setRow(row);
             seat.setSeatNumber(i);
-            seat.setCinemaId(cinemaId);
+            seat.setScreenId(cinemaId);
 
 
             if (disabledCount > 0) {
@@ -392,17 +423,21 @@ public class SeatService {
         }
     }
 
-    public int getTotalSeatsByCinemaId(Long cinemaId) {
-        log.info("getTotalSeatsByCinemaId called for cinema: {}", cinemaId);
-        ensureDefaultSeatsForCinema(cinemaId);
-        int totalSeats = seatDAO.countSeatsByCinemaId(cinemaId);
-        log.info("Total template seats (schedule_id = NULL) for cinema {}: {}", cinemaId, totalSeats);
+    public int getTotalSeatsByScreenId(Long screenId) {
+        log.info("getTotalSeatsByScreenId called for screen: {}", screenId);
+        ensureDefaultSeatsForScreen(screenId);
+        int totalSeats = seatDAO.countSeatsByScreenId(screenId);
+        log.info("Total template seats (schedule_id = NULL) for screen {}: {}", screenId, totalSeats);
         return totalSeats;
+    }
+
+    public void createSeatsForScreen(Long screenId, int rows, int seatsPerRow) {
+        generateDefaultSeatsForScreen(screenId, rows, seatsPerRow);
     }
 
     public boolean isSeatOccupied(Long seatId) {
         return seatDAO.selectSeatById(seatId)
-                .map(Seat::isOccupied)
+                .map(seat -> false)
                 .orElseThrow(
                         () -> new ResourceNotFoundException("Seat with id [%s] not found".formatted(seatId))
                 );
@@ -412,12 +447,11 @@ public class SeatService {
         Seat seat = seatDAO.selectSeatById(seatId)
                 .orElseThrow(() -> new ResourceNotFoundException("Seat with id [%s] not found".formatted(seatId)));
 
-        seat.setOccupied(occupied);
-        seatDAO.updateSeat(seat);
+        // Note: Occupation is tracked per schedule in ScheduleSeatStatus, not on the seat itself
 
         if (occupied) {
             NotificationRequest notificationRequest = new NotificationRequest(
-                    seat.getCinemaId(), "Seat Booked", "The seat " + seat.getSeatNumber() + " in row " + seat.getRow() + " has been booked."
+                    seat.getScreenId(), "Seat Booked", "The seat " + seat.getSeatNumber() + " in row " + seat.getRow() + " has been booked."
             );
 
             rabbitMqMessageProducer.publish(

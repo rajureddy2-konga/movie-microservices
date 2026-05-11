@@ -18,3 +18,4 @@ eureka:
 stripe:
   mock: false
   api-key: ${STRIPE_API_KEY}
+  #add env variable with command: "export STRIPE_API_KEY=your_stripe_api_key_here"

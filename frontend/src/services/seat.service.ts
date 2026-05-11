@@ -7,7 +7,7 @@ export const seatService = {
   },
 
   getByCinema(cinemaId: number): Promise<Seat[]> {
-    return api.get<Seat[]>(`/api/v1/seats/cinema/${cinemaId}`);
+    return api.get<Seat[]>(`/api/v1/seats/screen/${cinemaId}`);
   },
 
   getBySchedule(scheduleId: number): Promise<SeatAvailability[]> {

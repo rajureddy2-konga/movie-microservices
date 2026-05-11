@@ -8,6 +8,7 @@ import { Input } from '../../components/Input';
 export function CinemaManagement() {
   const [cinemas, setCinemas] = useState<Cinema[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [showForm, setShowForm] = useState(false);
   const [editingCinema, setEditingCinema] = useState<Cinema | null>(null);
   const [error, setError] = useState('');
@@ -38,6 +39,7 @@ export function CinemaManagement() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
+    setIsSubmitting(true);
 
     try {
       const cinemaData = {
@@ -57,6 +59,8 @@ export function CinemaManagement() {
       loadCinemas();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Operation failed');
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -141,7 +145,9 @@ export function CinemaManagement() {
           />
 
           <div className="flex space-x-3">
-            <Button type="submit">{editingCinema ? 'Update' : 'Create'} Cinema</Button>
+            <Button type="submit" isLoading={isSubmitting}>
+              {editingCinema ? 'Update' : 'Create'} Cinema
+            </Button>
             <Button
               type="button"
               variant="secondary"
@@ -150,6 +156,7 @@ export function CinemaManagement() {
                 setEditingCinema(null);
                 resetForm();
               }}
+              disabled={isSubmitting}
             >
               Cancel
             </Button>

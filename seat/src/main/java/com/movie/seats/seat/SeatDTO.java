@@ -9,8 +9,5 @@ public record SeatDTO(
         Integer seatNumber,
         String row,
         String type,
-        Long cinemaId,
-        Long scheduleId,
-        Boolean isOccupied
-
+        Long screenId
 ) { }

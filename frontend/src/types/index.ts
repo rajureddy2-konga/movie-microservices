@@ -43,7 +43,7 @@ export interface SeatAvailability {
   row: string;
   type: string;
   cinemaId: number;
-  isReserved: boolean;
+  available: boolean;
 }
 
 export interface Schedule {
@@ -53,6 +53,7 @@ export interface Schedule {
   endTime: string;
   availableSeats: number;
   cinemaId: number;
+  screenId: number;
   movieId: number;
 }
 

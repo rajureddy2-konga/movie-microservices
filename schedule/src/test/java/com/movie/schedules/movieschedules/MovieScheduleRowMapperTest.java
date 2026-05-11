@@ -28,6 +28,7 @@ class MovieScheduleRowMapperTest {
         LocalTime endTime = LocalTime.parse("12:00:00");
         int availableSeats = 2;
         long cinemaId = 1;
+        long screenId = 1;
         long movieId = 1;
 
         MovieScheduleRowMapper movieScheduleRowMapper = new MovieScheduleRowMapper();
@@ -39,10 +40,11 @@ class MovieScheduleRowMapperTest {
         when(resultSet.getTime("end_time")).thenReturn(Time.valueOf(endTime));
         when(resultSet.getInt("available_seats")).thenReturn(availableSeats);
         when(resultSet.getLong("cinema_id")).thenReturn(cinemaId);
+        when(resultSet.getLong("screen_id")).thenReturn(screenId);
         when(resultSet.getLong("movie_id")).thenReturn(movieId);
 
-        MovieSchedule actual =movieScheduleRowMapper.mapRow(resultSet,1);
-        MovieSchedule expected = new MovieSchedule(1L,date,startTime,endTime,availableSeats,cinemaId,movieId);
+        MovieSchedule actual = movieScheduleRowMapper.mapRow(resultSet,1);
+        MovieSchedule expected = new MovieSchedule(1L,date,startTime,endTime,availableSeats,cinemaId,screenId,movieId);
         assertThat(actual).isEqualTo(expected);
 
     }

@@ -47,8 +47,8 @@ public class MovieMovieScheduleAccessService implements MovieScheduleDAO {
 
         String sql = """
             INSERT INTO schedules
-            (date, start_time, end_time, available_seats, cinema_id, movie_id)
-            VALUES (?, ?, ?, ?, ?, ?)
+            (date, start_time, end_time, available_seats, cinema_id, screen_id, movie_id)
+            VALUES (?, ?, ?, ?, ?, ?, ?)
             RETURNING schedule_id
             """;
 
@@ -60,6 +60,7 @@ public class MovieMovieScheduleAccessService implements MovieScheduleDAO {
                 movieSchedule.getEndTime(),
                 movieSchedule.getAvailableSeats(),
                 movieSchedule.getCinemaId(),
+                movieSchedule.getScreenId(),
                 movieSchedule.getMovieId()
         );
 
@@ -85,7 +86,7 @@ public class MovieMovieScheduleAccessService implements MovieScheduleDAO {
     @Override
     public List<MovieSchedule> selectAllSchedules() {
         String sql = """
-            SELECT schedule_id,movie_id, cinema_id, date, start_time, end_time, available_seats FROM schedules
+            SELECT schedule_id, movie_id, cinema_id, screen_id, date, start_time, end_time, available_seats FROM schedules
           """;
         return jdbcTemplate.query(sql,movieScheduleRowMapper);
     }
@@ -173,7 +174,7 @@ public class MovieMovieScheduleAccessService implements MovieScheduleDAO {
 
     @Override
     public List<MovieSchedule> selectSchedulesByCinemaId(Long cinemaId) {
-        String sql = " SELECT schedule_id, movie_id, cinema_id, date, start_time, end_time, available_seats \n" +
+        String sql = " SELECT schedule_id, movie_id, cinema_id, screen_id, date, start_time, end_time, available_seats \n" +
                 "        FROM schedules WHERE cinema_id = ?";
         return jdbcTemplate.query(sql, movieScheduleRowMapper, cinemaId);
     }
@@ -223,7 +224,7 @@ public class MovieMovieScheduleAccessService implements MovieScheduleDAO {
     @Override
     public List<MovieSchedule> getSchedulesForCinemaOnDate(long cinemaId, LocalDate date) {
         String sql = """
-       SELECT schedule_id, date, start_time, end_time, available_seats, cinema_id, movie_id
+       SELECT schedule_id, date, start_time, end_time, available_seats, cinema_id, screen_id, movie_id
        FROM schedules
        WHERE cinema_id = ? AND date = ?
        """;

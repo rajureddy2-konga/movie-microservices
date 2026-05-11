@@ -12,6 +12,7 @@ export function ScheduleManagement() {
   const [movies, setMovies] = useState<Movie[]>([]);
   const [cinemas, setCinemas] = useState<Cinema[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [showForm, setShowForm] = useState(false);
   const [editingSchedule, setEditingSchedule] = useState<Schedule | null>(null);
   const [error, setError] = useState('');
@@ -19,6 +20,7 @@ export function ScheduleManagement() {
   const [formData, setFormData] = useState({
     movieId: '',
     cinemaId: '',
+    screenId: '',
     startTime: '',
     endTime: '',
     price: '',
@@ -52,14 +54,17 @@ export function ScheduleManagement() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
+    setIsSubmitting(true);
 
     try {
       const scheduleData = {
         movieId: parseInt(formData.movieId),
         cinemaId: parseInt(formData.cinemaId),
+        screenId: parseInt(formData.screenId),
         startTime: formData.startTime,
         endTime: formData.endTime,
         date: new Date(formData.startTime).toISOString().split('T')[0],
+        availableSeats: editingSchedule ? editingSchedule.availableSeats : undefined,
       };
 
       if (editingSchedule) {
@@ -74,6 +79,8 @@ export function ScheduleManagement() {
       loadData();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Operation failed');
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -82,6 +89,7 @@ export function ScheduleManagement() {
     setFormData({
       movieId: schedule.movieId.toString(),
       cinemaId: schedule.cinemaId.toString(),
+      screenId: schedule.screenId?.toString() || '',
       startTime: schedule.startTime.slice(0, 16),
       endTime: schedule.endTime.slice(0, 16),
       price: '', // Backend doesn't provide price in DTO
@@ -93,7 +101,7 @@ export function ScheduleManagement() {
     if (!confirm('Are you sure you want to delete this schedule?')) return;
 
     try {
-      // Backend doesn't support delete by id, need to check implementation
+      await scheduleService.delete(id);
       loadData();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Delete failed');
@@ -104,6 +112,7 @@ export function ScheduleManagement() {
     setFormData({
       movieId: '',
       cinemaId: '',
+      screenId: '',
       startTime: '',
       endTime: '',
       price: '',
@@ -170,7 +179,7 @@ export function ScheduleManagement() {
               </label>
               <select
                 value={formData.cinemaId}
-                onChange={(e) => setFormData({ ...formData, cinemaId: e.target.value })}
+                onChange={(e) => setFormData({ ...formData, cinemaId: e.target.value, screenId: e.target.value })}
                 className="w-full px-4 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                 required
               >
@@ -209,7 +218,7 @@ export function ScheduleManagement() {
           </div>
 
           <div className="flex space-x-3">
-            <Button type="submit">
+            <Button type="submit" isLoading={isSubmitting}>
               {editingSchedule ? 'Update' : 'Create'} Schedule
             </Button>
             <Button
@@ -220,6 +229,7 @@ export function ScheduleManagement() {
                 setEditingSchedule(null);
                 resetForm();
               }}
+              disabled={isSubmitting}
             >
               Cancel
             </Button>

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { X, CheckCircle, AlertCircle, Clock, MapPin, Ticket } from 'lucide-react';
 import { Movie, Schedule, SeatAvailability, Cinema } from '../types';
 import { PaymentForm } from './PaymentForm';
@@ -33,7 +33,13 @@ export function CheckoutModal({
   isProcessing,
   error,
 }: CheckoutModalProps) {
-  const [paymentStep, setPaymentStep] = useState<'review' | 'payment' | 'success'>('review');
+  const [paymentStep, setPaymentStep] = useState<'review' | 'payment' | 'success' | 'failed'>('review');
+
+  useEffect(() => {
+    if (!isOpen) {
+      setPaymentStep('review');
+    }
+  }, [isOpen]);
 
   if (!isOpen) return null;
 
@@ -61,6 +67,7 @@ export function CheckoutModal({
         onClose();
       }, 3000);
     } catch (err) {
+      setPaymentStep('failed');
       // Error is displayed in the form
     }
   };
@@ -99,6 +106,40 @@ export function CheckoutModal({
                 </p>
               </div>
               <p className="text-xs text-gray-500">Redirecting to dashboard...</p>
+            </div>
+          ) : paymentStep === 'failed' ? (
+            // Failure State
+            <div className="text-center py-12">
+              <div className="mx-auto mb-6">
+                <AlertCircle className="h-20 w-20 text-red-500 mx-auto" />
+              </div>
+              <h3 className="text-2xl font-bold text-gray-900 mb-2">Payment Failed</h3>
+              <p className="text-gray-600 mb-6">We couldn't complete your payment.</p>
+              <div className="bg-red-50 border border-red-200 rounded-lg p-4 mb-6">
+                <p className="text-sm text-red-800">
+                  {error || 'Please review your card details and try again.'}
+                </p>
+              </div>
+              <div className="flex justify-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => setPaymentStep('payment')}
+                  disabled={isProcessing}
+                  className="px-6 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50"
+                >
+                  Try Again
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPaymentStep('review');
+                    onClose();
+                  }}
+                  className="px-6 py-3 bg-gray-100 text-gray-800 rounded-lg hover:bg-gray-200"
+                >
+                  Close
+                </button>
+              </div>
             </div>
           ) : paymentStep === 'review' ? (
             // Review Step

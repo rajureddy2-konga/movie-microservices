@@ -19,6 +19,7 @@ public class MovieScheduleDTOMapper implements Function<MovieSchedule, MovieSche
                 movieSchedule.getEndTime(),
                 movieSchedule.getAvailableSeats(),
                 movieSchedule.getCinemaId(),
+                movieSchedule.getScreenId(),
                 movieSchedule.getMovieId()
         );
     }
